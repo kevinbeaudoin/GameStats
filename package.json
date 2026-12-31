@@ -1,0 +1,12 @@
+{
+  "name": "hockey-game-stats",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser-based hockey video stat tracker, 2D shot map editor, and read-only game viewer.",
+  "scripts": {
+    "start": "node server.js Editor.html",
+    "editor": "node server.js Editor.html",
+    "viewer": "node server.js Viewer.html"
+  }
+}
+

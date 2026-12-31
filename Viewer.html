@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Hockey Game Viewer &amp; 2D Shot Map</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .game-meta {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    input,
+    select,
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 6px 9px;
+    }
+
+    input:focus,
+    select:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--panel-2);
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+
+    button:hover {
+      background: #334155;
+    }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #0369a1;
+    }
+
+    button.primary:hover {
+      background: #0369a1;
+    }
+
+    button.success {
+      background: #15803d;
+      border-color: #166534;
+    }
+
+    button.success:hover {
+      background: #166534;
+    }
+
+    .sheet-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      padding: 7px 16px;
+      background: #162033;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sheet-bar input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .video-controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      padding: 7px 16px;
+      background: #111b2e;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .video-controls-bar input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .page-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px 16px 28px 16px;
+      max-width: 1720px;
+      margin: 0 auto;
+    }
+
+    .video-card {
+      display: none;
+    }
+
+    .video-card.visible {
+      display: block;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 1050px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .card-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 10px 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .source-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+
+    .source-bar input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .video-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 62vh;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-wrap video,
+    .video-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      object-fit: contain;
+    }
+
+    .video-placeholder {
+      color: var(--muted);
+      text-align: center;
+      padding: 20px;
+      line-height: 1.6;
+    }
+
+    .transport {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .time-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--bg);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .rink-wrapper {
+      max-width: 325px;
+      margin: 0 auto;
+    }
+
+    .rink-container {
+      width: 100%;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+    }
+
+    .rink-container svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 7px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .table-wrap {
+      max-height: 440px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th,
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #172033;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    tr:hover td {
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .link-btn {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .link-btn:hover {
+      text-decoration: underline;
+    }
+
+    .pill-tag {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .tag-us {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+    }
+
+    .tag-opp {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+    }
+
+    .tag-sc {
+      background: rgba(245, 158, 11, 0.25);
+      color: #fcd34d;
+    }
+
+    .tag-pp {
+      background: rgba(168, 85, 247, 0.25);
+      color: #d8b4fe;
+    }
+
+    .tag-pk {
+      background: rgba(236, 72, 153, 0.25);
+      color: #f9a8d4;
+    }
+
+    .kbd {
+      font-size: 10px;
+      opacity: 0.75;
+      margin-left: 3px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #15803d;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      display: none;
+      z-index: 100;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .toast.error {
+      background: #b91c1c;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <h1>🏒 Hockey Game Viewer</h1>
+      <select id="filterGame" onchange="onGameSelectionChange()" style="min-width:190px; font-weight:600;">
+        <option value="ALL">All Games (Season)</option>
+      </select>
+      <span class="game-meta" id="gameMetaBadge">No game loaded</span>
+    </div>
+    <div class="toolbar">
+      <button class="primary" onclick="document.getElementById('dataFileInput').click()">📂 Open JSON / CSV</button>
+      <input id="dataFileInput" type="file" accept=".json,.csv" style="display:none"
+        onchange="loadDataFile(event)" />
+      <button onclick="loadFromLocalEditor()" title="Load the latest game auto-saved in Editor.html on this browser">🔄
+        Latest Editor</button>
+      <button onclick="downloadRinkPNG()">🖼 Save Shot Map</button>
+    </div>
+  </header>
+
+  <!-- Live Google Sheet Bar (supports multi-game season spreadsheets) -->
+  <div class="sheet-bar">
+    <span style="font-weight:700; color:var(--accent); font-size:12px;">📊 Google Sheet:</span>
+    <input id="sheetUrlInput" type="text"
+      placeholder="Paste shared Google Sheet URL (Anyone with link → Viewer) to load all games live..."
+      onkeydown="if(event.key==='Enter') loadFromGoogleSheet()" />
+    <button class="success" onclick="loadFromGoogleSheet()">⬇ Load Sheet</button>
+    <button onclick="loadFromGoogleSheet()" title="Refresh latest games from Google Sheet">↻ Refresh</button>
+  </div>
+
+  <!-- Compact YouTube / Clip Settings Bar -->
+  <div class="video-controls-bar">
+    <span style="font-weight:700; color:var(--muted); font-size:12px;">▶ YouTube:</span>
+    <input id="ytUrlInput" type="text" placeholder="YouTube URL (auto-filled per game or paste here)"
+      oninput="updateYoutubeUrl()" />
+    <button onclick="loadYouTubePlayer()" id="playYtBtn">▶ Play Inline</button>
+    <button onclick="openYouTubeExternal()" title="Open YouTube video in a new browser tab">↗ Open YT</button>
+    <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px; cursor:pointer;"
+      title="Clicking any shot dot or timestamp opens that YouTube clip directly in a new tab">
+      <input type="checkbox" id="externalTabChk" onchange="syncVideoPlayerVisibility()" /> Clips in new tab
+    </label>
+    <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px;"
+      title="Seconds subtracted when jumping to a timestamp or opening a YouTube link">
+      Lead-in:
+      <input id="leadInSec" type="number" value="5" min="0" max="15" style="width:46px;" oninput="renderAll()" />s
+    </label>
+  </div>
+
+  <div class="page-shell">
+    <!-- Collapsible Inline Video Player (hidden automatically when Clips in new tab is active) -->
+    <div class="card video-card" id="videoCard">
+      <div class="video-wrap">
+        <div class="video-placeholder" id="videoPlaceholder">
+          <strong>Inline YouTube Player</strong><br />
+          Click <strong>▶ Play Inline</strong> above.
+        </div>
+        <div id="ytPlayerContainer" style="display:none; width:100%; height:100%;"></div>
+      </div>
+
+      <div class="transport">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <button onclick="seekRelative(-5)">⏪ -5s</button>
+          <button onclick="seekRelative(-2)">◀ -2s</button>
+          <button onclick="togglePlay()">⏯ Play/Pause <span class="kbd">Space</span></button>
+          <button onclick="seekRelative(2)">+2s ▶</button>
+          <button onclick="seekRelative(5)">+5s ⏩</button>
+          <button onclick="cycleSpeed()" id="speedBtn">1.0x</button>
+        </div>
+        <div class="time-badge" id="timeDisplay">00:00</div>
+      </div>
+    </div>
+
+    <!-- MAIN DASHBOARD: 2D Shot Map + Player Stats Summary side-by-side -->
+    <div class="dashboard-grid">
+      <div class="card">
+        <div class="card-title">
+          <span>2D Shot Map <span style="font-weight:400; color:var(--muted);">(click dot to watch)</span></span>
+          <select id="rinkTeamFilter" onchange="renderRink()">
+            <option value="Us">Our Team</option>
+            <option value="Opponent">Opponent</option>
+            <option value="BOTH">Both Teams</option>
+          </select>
+        </div>
+
+        <div class="rink-wrapper">
+          <div class="rink-container">
+            <svg id="rinkSvg" viewBox="0 0 400 440" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 8 432 L 8 64 A 56 56 0 0 1 64 8 L 336 8 A 56 56 0 0 1 392 64 L 392 432 Z" fill="#f8fafc"
+                stroke="#334155" stroke-width="4" />
+              <line x1="9" y1="56" x2="391" y2="56" stroke="#ef4444" stroke-width="2.5" />
+              <rect x="178" y="36" width="44" height="20" rx="5" fill="#e2e8f0" stroke="#ef4444" stroke-width="2.5" />
+              <path d="M 172 56 A 28 28 0 0 0 228 56 Z" fill="#93c5fd" stroke="#ef4444" stroke-width="2" />
+              <path d="M 155 56 L 140 215 L 260 215 L 245 56" fill="rgba(245, 158, 11, 0.05)" stroke="#cbd5e1"
+                stroke-width="1" stroke-dasharray="5,5" />
+              <circle cx="102" cy="165" r="52" fill="none" stroke="#ef4444" stroke-width="2" />
+              <circle cx="102" cy="165" r="4" fill="#ef4444" />
+              <circle cx="298" cy="165" r="52" fill="none" stroke="#ef4444" stroke-width="2" />
+              <circle cx="298" cy="165" r="4" fill="#ef4444" />
+              <line x1="8" y1="375" x2="392" y2="375" stroke="#2563eb" stroke-width="7" />
+              <circle cx="102" cy="408" r="4" fill="#ef4444" />
+              <circle cx="298" cy="408" r="4" fill="#ef4444" />
+              <g id="shotLayer"></g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="legend">
+          <span><i class="dot" style="background:#16a34a;"></i> Goal</span>
+          <span><i class="dot" style="background:#2563eb;"></i> Saved</span>
+          <span><i class="dot" style="background:#9333ea;"></i> Blocked</span>
+          <span><i class="dot" style="background:#eab308;"></i> Missed</span>
+          <span><strong style="color:#f59e0b;">★ Ring</strong> = SC</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span id="statsTitle">Player Stats Summary</span>
+          <span id="teamTotals" style="font-size:11px; color:var(--muted);"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Player</th>
+                <th>G</th>
+                <th>PPG</th>
+                <th>PKG</th>
+                <th>SOG</th>
+                <th>SH%</th>
+                <th>Blk(D)</th>
+                <th>Miss</th>
+                <th>SC</th>
+                <th>FO W-L</th>
+                <th>GA</th>
+                <th>TK</th>
+                <th>PIM</th>
+                <th>+/-</th>
+              </tr>
+            </thead>
+            <tbody id="statsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FULL-WIDTH EVENT LOG -->
+    <div class="card">
+      <div class="card-title">
+        <span>Event Log &amp; Video Clips</span>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <select id="filterPeriod" onchange="renderAll()">
+            <option value="ALL">All Periods</option>
+            <option value="P1">P1</option>
+            <option value="P2">P2</option>
+            <option value="P3">P3</option>
+            <option value="OT">OT</option>
+          </select>
+          <select id="filterPlayer" onchange="renderAll()">
+            <option value="ALL">All Players</option>
+          </select>
+          <select id="filterEvent" onchange="renderAll()">
+            <option value="ALL">All Events</option>
+            <option value="Shot">Shots Only</option>
+            <option value="SC">Scoring Chances</option>
+            <option value="Faceoff">Faceoffs</option>
+            <option value="Turnover">Turnovers</option>
+            <option value="Penalty">Penalties</option>
+            <option value="Goal">Goals (+/-)</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th id="logGameCol">Game</th>
+              <th>Per</th>
+              <th>Time</th>
+              <th>Team</th>
+              <th>Player</th>
+              <th>Event</th>
+              <th>Detail</th>
+              <th>On Ice</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Optional external roster.js (still works 100% standalone if omitted) -->
+  <script src="roster.js"></script>
+  <script>
+    // Optional: Paste your Published Google Sheet CSV URL here to auto-load for everyone you share Viewer.html with!
+    const DEFAULT_SHEET_CSV_URL = '';
+
+    const EDITOR_STORAGE_KEY = 'hockey_tracker_half_rink_v4';
+    const VIEWER_SHEET_KEY = 'hockey_viewer_sheet_url_v1';
+    const PERIOD_ORDER = { P1: 1, P2: 2, P3: 3, OT: 4 };
+
+    // Optional local roster.js override (gitignored for privacy); names also load automatically from a "Roster" tab in Google Sheets
+    const EXTERNAL_ROSTER = Array.isArray(window.TEAM_ROSTER) ? window.TEAM_ROSTER : [];
+    const DEFAULT_PLAYER_NAMES = Object.fromEntries(
+      EXTERNAL_ROSTER.filter(p => p.number && p.name).map(p => [p.number, p.name])
+    );
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let state = {
+      ytUrl: '',
+      roster: Object.keys(DEFAULT_PLAYER_NAMES),
+      playerNames: { ...DEFAULT_PLAYER_NAMES },
+      events: [] // each event carries: gameKey, date, game, ytVideoId, period, time, team, player, type, detail, scoringChance, x, y, onIce, note
+    };
+
+    let ytActive = false;
+    let ytPlayer = null;
+    let ytReady = false;
+    const speeds = [0.5, 1.0, 1.5, 2.0];
+    let speedIdx = 1;
+
+    function formatPlayer(id) {
+      if (!id || id === 'Opp' || id === 'Team') return id || '';
+      const name = state.playerNames && state.playerNames[id];
+      return name ? `${id} ${name}` : id;
+    }
+
+    function makeGameKey(date, game) {
+      const d = String(date || '').trim();
+      const g = String(game || 'Untitled Game').trim();
+      return d ? `${d} · ${g}` : g;
+    }
+
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const m = String(url).match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    (function init() {
+      document.getElementById('logBody').addEventListener('click', e => {
+        const el = e.target.closest('[data-event-idx]');
+        if (el) jumpToEvent(Number(el.dataset.eventIdx));
+      });
+
+      document.getElementById('shotLayer').addEventListener('click', e => {
+        const dot = e.target.closest('[data-event-idx]');
+        if (dot) jumpToEvent(Number(dot.dataset.eventIdx));
+      });
+
+      if (window.location.protocol === 'file:') {
+        document.getElementById('externalTabChk').checked = true;
+        document.getElementById('playYtBtn').style.display = 'none';
+      }
+      syncVideoPlayerVisibility();
+
+      // Auto-load sheet URL from ?sheet=..., DEFAULT_SHEET_CSV_URL, or saved localStorage
+      const params = new URLSearchParams(window.location.search);
+      const initialSheet = params.get('sheet') || DEFAULT_SHEET_CSV_URL || localStorage.getItem(VIEWER_SHEET_KEY) || '';
+      if (initialSheet) {
+        document.getElementById('sheetUrlInput').value = initialSheet;
+        loadFromGoogleSheet(true);
+      } else {
+        loadFromLocalEditor(true);
+      }
+
+      setInterval(updateClock, 250);
+    })();
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.toggle('error', isError);
+      el.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3000);
+    }
+
+    // --- Google Sheets Live Loading (JSONP for file:// + fetch for http/https) ---
+    function extractSpreadsheetInfo(rawUrl) {
+      const url = String(rawUrl || '').trim();
+      // Regular Google Sheet URL: https://docs.google.com/spreadsheets/d/<ID>/edit#gid=<GID>
+      const m = url.match(/docs\.google\.com\/spreadsheets\/d\/(?!e\/)([a-zA-Z0-9_-]+)/);
+      if (!m) return null;
+      const gidMatch = url.match(/[?&#]gid=(\d+)/);
+      return { id: m[1], gid: gidMatch ? gidMatch[1] : null };
+    }
+
+    function gvizCellToString(cell) {
+      if (!cell) return '';
+      if (typeof cell.f === 'string' && cell.f.trim() !== '') return cell.f.trim();
+      if (cell.v === null || cell.v === undefined) return '';
+      const s = String(cell.v);
+      const dm = s.match(/^Date\((\d+),(\d+),(\d+)\)$/);
+      if (dm) {
+        return `${dm[1]}-${String(Number(dm[2]) + 1).padStart(2, '0')}-${String(Number(dm[3])).padStart(2, '0')}`;
+      }
+      return s.trim();
+    }
+
+    function loadViaGvizJsonp(sheetId, gid, sheetName = null) {
+      return new Promise((resolve, reject) => {
+        const cbName = '__gsheetCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const script = document.createElement('script');
+        let done = false;
+        const cleanup = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Timeout — make sure the Google Sheet is shared as "Anyone with the link → Viewer".'));
+        }, 10000);
+
+        window[cbName] = (resp) => {
+          cleanup();
+          if (!resp || resp.status === 'error' || !resp.table) {
+            reject(new Error('Google Sheet returned an error. Ensure sharing is "Anyone with the link → Viewer".'));
+            return;
+          }
+          const cols = resp.table.cols || [];
+          const hasColLabels = cols.some(c => c && c.label && c.label.trim());
+          const dataRows = (resp.table.rows || []).map(r => (r.c || []).map(gvizCellToString));
+          const allRows = hasColLabels
+            ? [cols.map(c => (c && c.label ? c.label.trim() : '')), ...dataRows]
+            : dataRows;
+          resolve(allRows);
+        };
+
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('Could not reach Google Sheets. Check that the sheet is shared as "Anyone with the link → Viewer".'));
+        };
+
+        const targetParam = sheetName
+          ? `&sheet=${encodeURIComponent(sheetName)}`
+          : (gid ? `&gid=${encodeURIComponent(gid)}` : '');
+        script.src = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:json;responseHandler:${cbName}${targetParam}&_=${Date.now()}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    function parseRosterRows(rows) {
+      const names = {};
+      if (!rows || !rows.length) return names;
+      const first = rows[0].map(h => String(h || '').trim().toLowerCase());
+      // Google gviz falls back to Tab 1 (Event Log) if no "Roster" tab exists — detect & ignore it!
+      if (first.some(h => h === 'period' || h === 'event' || h === 'detail' || h === 'game')) return names;
+      const hasHeader = first.some(h => h.includes('player') || h.includes('number') || h === '#' || h.includes('name') || h.includes('nom'));
+      const iNum = hasHeader ? first.findIndex(h => h.includes('player') || h.includes('number') || h === '#' || h.includes('num')) : 0;
+      const iName = hasHeader ? first.findIndex(h => h.includes('name') || h.includes('nom')) : 1;
+      if (hasHeader && iName < 0) return names;
+      const numCol = iNum >= 0 ? iNum : 0;
+      const nameCol = iName >= 0 ? iName : 1;
+      const start = hasHeader ? 1 : 0;
+      for (let i = start; i < rows.length; i++) {
+        let num = String((rows[i] && rows[i][numCol]) || '').trim();
+        const name = String((rows[i] && rows[i][nameCol]) || '').trim();
+        if (!num || !name || num === 'Opp' || num === 'Team') continue;
+        if (/^\d+$/.test(num)) num = '#' + num;
+        names[num] = name;
+      }
+      return names;
+    }
+
+    function comparePlayerIds(a, b) {
+      const na = parseInt(String(a).replace(/^#/, ''), 10);
+      const nb = parseInt(String(b).replace(/^#/, ''), 10);
+      const aNum = !isNaN(na) && /^#?\d+$/.test(String(a));
+      const bNum = !isNaN(nb) && /^#?\d+$/.test(String(b));
+      if (aNum && bNum) return na - nb;
+      if (aNum) return -1;
+      if (bNum) return 1;
+      return String(a).localeCompare(String(b));
+    }
+
+    async function loadFromGoogleSheet(silent = false) {
+      const raw = document.getElementById('sheetUrlInput').value.trim();
+      if (!raw) {
+        if (!silent) showToast('Paste your shared Google Sheet URL first.', true);
+        return;
+      }
+      localStorage.setItem(VIEWER_SHEET_KEY, raw);
+      if (!silent) showToast('Loading Google Sheet...');
+
+      // 1. Prefer CORS-free JSONP when given a standard /spreadsheets/d/<ID>/ URL (works on file://, localhost, and https!)
+      const info = extractSpreadsheetInfo(raw);
+      if (info) {
+        try {
+          const [rows, rosterRows] = await Promise.all([
+            loadViaGvizJsonp(info.id, info.gid),
+            loadViaGvizJsonp(info.id, null, 'Roster').catch(() => null)
+          ]);
+          const loaded = rowsToState(rows, 'Google Sheet');
+          const sheetNames = parseRosterRows(rosterRows);
+          loaded.playerNames = { ...loaded.playerNames, ...sheetNames };
+          const rosterSet = new Set([...Object.keys(sheetNames), ...loaded.roster]);
+          loaded.roster = Array.from(rosterSet);
+          applyLoadedState(loaded, `Loaded ${loaded.events.length} events across ${getUniqueGames(loaded.events).length} game(s)!`);
+          return;
+        } catch (err) {
+          showToast(err.message, true);
+          return;
+        }
+      }
+
+      // 2. Fallback: Published /d/e/2PACX-.../pub?output=csv URL via fetch (works on localhost / GitHub Pages, blocked by CORS on file://)
+      if (window.location.protocol === 'file:' && raw.includes('/d/e/2PACX-')) {
+        showToast('Published 2PACX links are blocked by CORS on file://. Paste the regular Sheet URL (Share → Anyone with link → Viewer) instead, or run npm run viewer.', true);
+        return;
+      }
+
+      try {
+        const res = await fetch(raw, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+          throw new Error('Sheet is not published as CSV');
+        }
+        const loaded = parseCsvToState(text, 'Google Sheet');
+        applyLoadedState(loaded, `Loaded ${loaded.events.length} events across ${getUniqueGames(loaded.events).length} game(s)!`);
+      } catch (err) {
+        showToast('Could not load sheet. Share your Google Sheet as "Anyone with the link → Viewer" and paste the normal Sheet URL.', true);
+      }
+    }
+
+    function loadFromLocalEditor(silent = false) {
+      const saved = localStorage.getItem(EDITOR_STORAGE_KEY);
+      if (!saved) {
+        if (!silent) showToast('No auto-saved Editor game found in this browser.', true);
+        renderAll();
+        return;
+      }
+      try {
+        const parsed = JSON.parse(saved);
+        if (!parsed || !Array.isArray(parsed.events)) throw new Error('invalid');
+        applyLoadedState(normalizeJsonToState(parsed), silent ? null : 'Loaded latest game from Editor');
+      } catch {
+        if (!silent) showToast('Could not read saved Editor game.', true);
+      }
+    }
+
+    function normalizeJsonToState(parsed) {
+      const date = parsed.gameDate || '';
+      const game = parsed.gameTitle || 'Untitled Game';
+      const gameKey = makeGameKey(date, game);
+      const ytId = extractYouTubeId(parsed.ytUrl);
+      const events = (parsed.events || []).map((ev, i) => ({
+        ...ev,
+        _idx: i,
+        date: ev.date || date,
+        game: ev.game || game,
+        gameKey: ev.gameKey || gameKey,
+        ytVideoId: ev.ytVideoId || ytId || null,
+        onIce: Array.isArray(ev.onIce) ? ev.onIce : []
+      }));
+      return {
+        ytUrl: parsed.ytUrl || '',
+        roster: Array.isArray(parsed.roster) ? parsed.roster : [],
+        playerNames: { ...DEFAULT_PLAYER_NAMES, ...(parsed.playerNames || {}) },
+        events
+      };
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let cur = [], field = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+          else if (ch === '"') inQuotes = false;
+          else field += ch;
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ',') { cur.push(field); field = ''; }
+          else if (ch === '\n') { cur.push(field); rows.push(cur); cur = []; field = ''; }
+          else if (ch !== '\r') field += ch;
+        }
+      }
+      if (field.length || cur.length) { cur.push(field); rows.push(cur); }
+      return rows.filter(r => r.some(c => c.trim() !== ''));
+    }
+
+    function parseTime(str) {
+      const parts = String(str).trim().split(':').map(Number);
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) return parts[0] * 60 + parts[1];
+      if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+        // Google Sheets auto-parses MM:SS >= 24:00 (e.g. "24:16") as HH:MM:00 duration ("24:16:00")
+        if (parts[0] >= 6 && parts[2] === 0) return parts[0] * 60 + parts[1];
+        return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      }
+      return Math.max(0, Math.floor(Number(str) || 0));
+    }
+
+    function parseCsvToState(text, fallbackGameName) {
+      const rows = parseCSV(text);
+      return rowsToState(rows, fallbackGameName);
+    }
+
+    function rowsToState(rows, fallbackGameName) {
+      if (!rows || rows.length < 2) throw new Error('empty');
+      const headers = rows[0].map(h => h.trim().toLowerCase());
+      const idx = name => headers.findIndex(h => h.includes(name));
+      const iDate = idx('date'), iGame = idx('game'), iPer = idx('period'), iTime = idx('time'),
+        iTeam = idx('team'), iPlayer = idx('player'), iEvent = idx('event'), iDetail = idx('detail'),
+        iSC = idx('scoring'), iOnIce = idx('on ice'), iX = idx('x%'), iY = idx('y%'),
+        iNote = idx('note'), iYt = idx('youtube'), iStr = idx('strength');
+
+      const rosterSet = new Set(Object.keys(DEFAULT_PLAYER_NAMES));
+      let firstYt = '';
+      const events = rows.slice(1).map((r, n) => {
+        const dateVal = iDate >= 0 ? (r[iDate] || '').trim() : '';
+        const gameVal = iGame >= 0 ? (r[iGame] || '').trim() : fallbackGameName;
+        const ytRaw = iYt >= 0 ? (r[iYt] || '').trim() : '';
+        const ytId = extractYouTubeId(ytRaw);
+        if (!firstYt && ytId) firstYt = `https://youtu.be/${ytId}`;
+        const player = iPlayer >= 0 ? (r[iPlayer] || '').trim() : '';
+        const onIceRaw = iOnIce >= 0 ? (r[iOnIce] || '').trim() : '';
+        const onIce = onIceRaw ? onIceRaw.split(/[\s,]+/).filter(Boolean) : [];
+        if (player && player !== 'Opp' && player !== 'Team') rosterSet.add(player);
+        onIce.forEach(p => rosterSet.add(p));
+        const xStr = iX >= 0 ? (r[iX] || '').trim() : '';
+        const yStr = iY >= 0 ? (r[iY] || '').trim() : '';
+        const xVal = xStr !== '' ? Number(xStr) : null;
+        const yVal = yStr !== '' ? Number(yStr) : null;
+        return {
+          _idx: n,
+          date: dateVal,
+          game: gameVal || fallbackGameName,
+          gameKey: makeGameKey(dateVal, gameVal || fallbackGameName),
+          ytVideoId: ytId,
+          period: iPer >= 0 ? (r[iPer] || '').trim() : 'P1',
+          time: iTime >= 0 ? parseTime(r[iTime]) : 0,
+          team: iTeam >= 0 ? (r[iTeam] || '').trim() : 'Us',
+          player,
+          type: iEvent >= 0 ? (r[iEvent] || '').trim() : 'Shot',
+          detail: iDetail >= 0 ? (r[iDetail] || '').trim() : '',
+          strength: iStr >= 0 ? (r[iStr] || '').trim().toUpperCase() : '',
+          scoringChance: iSC >= 0 && (r[iSC] || '').trim().toLowerCase() === 'yes',
+          x: Number.isFinite(xVal) ? xVal : null,
+          y: Number.isFinite(yVal) ? yVal : null,
+          onIce,
+          note: iNote >= 0 ? (r[iNote] || '').trim() : ''
+        };
+      });
+
+      return {
+        ytUrl: firstYt,
+        roster: Array.from(rosterSet),
+        playerNames: { ...DEFAULT_PLAYER_NAMES },
+        events
+      };
+    }
+
+    function applyLoadedState(nextState, toastMsg) {
+      state = {
+        ytUrl: nextState.ytUrl || '',
+        roster: nextState.roster && nextState.roster.length ? nextState.roster : Object.keys(DEFAULT_PLAYER_NAMES),
+        playerNames: { ...DEFAULT_PLAYER_NAMES, ...(nextState.playerNames || {}) },
+        events: (nextState.events || []).map((ev, i) => ({ ...ev, _idx: i }))
+      };
+      renderGameDropdown();
+      syncGameYoutubeUrl();
+      renderAll();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    function loadDataFile(evt) {
+      const file = evt.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const text = e.target.result;
+        if (file.name.toLowerCase().endsWith('.csv')) {
+          try {
+            const loaded = parseCsvToState(text, file.name.replace(/\.csv$/i, ''));
+            applyLoadedState(loaded, `Loaded CSV (${loaded.events.length} events, ${getUniqueGames(loaded.events).length} game(s))`);
+          } catch {
+            showToast('Could not parse CSV file.', true);
+          }
+        } else {
+          try {
+            const parsed = JSON.parse(text);
+            if (!parsed || !Array.isArray(parsed.events)) throw new Error('invalid');
+            applyLoadedState(normalizeJsonToState(parsed), `Loaded ${parsed.gameTitle || file.name} (${parsed.events.length} events)`);
+          } catch {
+            showToast('Invalid JSON file.', true);
+          }
+        }
+      };
+      reader.readAsText(file);
+      evt.target.value = '';
+    }
+
+    function getUniqueGames(events = state.events) {
+      const map = new Map();
+      events.forEach(ev => {
+        if (!map.has(ev.gameKey)) {
+          map.set(ev.gameKey, { key: ev.gameKey, date: ev.date || '', game: ev.game || '', ytVideoId: ev.ytVideoId || null });
+        } else if (!map.get(ev.gameKey).ytVideoId && ev.ytVideoId) {
+          map.get(ev.gameKey).ytVideoId = ev.ytVideoId;
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    }
+
+    function renderGameDropdown() {
+      const sel = document.getElementById('filterGame');
+      const prev = sel.value;
+      const games = getUniqueGames();
+      const opts = games.length > 1
+        ? [`<option value="ALL">All Games (${games.length} games)</option>`]
+        : [`<option value="ALL">${games.length === 1 ? escapeHtml(games[0].key) : 'No games loaded'}</option>`];
+      if (games.length > 1) {
+        games.forEach(g => opts.push(`<option value="${escapeHtml(g.key)}">${escapeHtml(g.key)}</option>`));
+      }
+      sel.innerHTML = opts.join('');
+      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    }
+
+    function syncGameYoutubeUrl() {
+      const selectedGame = document.getElementById('filterGame').value;
+      const games = getUniqueGames();
+      let ytId = null;
+      if (selectedGame !== 'ALL') {
+        const g = games.find(x => x.key === selectedGame);
+        ytId = g && g.ytVideoId;
+      } else if (games.length === 1) {
+        ytId = games[0].ytVideoId;
+      }
+      if (ytId) {
+        state.ytUrl = `https://youtu.be/${ytId}`;
+        document.getElementById('ytUrlInput').value = state.ytUrl;
+      } else if (state.ytUrl) {
+        document.getElementById('ytUrlInput').value = state.ytUrl;
+      }
+    }
+
+    function onGameSelectionChange() {
+      syncGameYoutubeUrl();
+      renderAll();
+    }
+
+    // --- YouTube Playback & External Tab Clips ---
+    function pauseCurrentVideo() {
+      if (ytPlayer && ytReady && ytPlayer.pauseVideo) {
+        try { ytPlayer.pauseVideo(); } catch (e) { }
+      }
+    }
+
+    function syncVideoPlayerVisibility() {
+      const useExternal = document.getElementById('externalTabChk').checked;
+      const showInline = !useExternal && ytActive;
+      document.getElementById('videoCard').classList.toggle('visible', showInline);
+    }
+
+    function updateYoutubeUrl() {
+      state.ytUrl = document.getElementById('ytUrlInput').value.trim();
+      renderLog();
+    }
+
+    function buildEventYouTubeLink(ev) {
+      const id = (ev && ev.ytVideoId) || extractYouTubeId(state.ytUrl);
+      if (!id) return '';
+      const t = Math.max(0, Math.floor(ev.time) - getLeadIn());
+      return `https://youtu.be/${id}?t=${t}`;
+    }
+
+    function openYouTubeExternal(sec = null, overrideVideoId = null) {
+      updateYoutubeUrl();
+      const id = overrideVideoId || extractYouTubeId(state.ytUrl);
+      if (!id) {
+        showToast('No YouTube video attached to this game. Paste a YouTube URL above.', true);
+        return false;
+      }
+      const url = sec === null
+        ? `https://youtu.be/${id}`
+        : `https://youtu.be/${id}?t=${Math.max(0, Math.floor(sec))}`;
+      window.open(url, '_blank', 'noopener');
+      return true;
+    }
+
+    function loadYouTubePlayer() {
+      updateYoutubeUrl();
+      const id = extractYouTubeId(state.ytUrl);
+      if (!id) {
+        showToast('Please select a game with a YouTube link or paste a YouTube URL first.', true);
+        return;
+      }
+      if (window.location.protocol === 'file:' || document.getElementById('externalTabChk').checked) {
+        openYouTubeExternal(null, id);
+        showToast('Opened YouTube video in a new tab. Click any dot or timestamp to jump to clips!');
+        return;
+      }
+      pauseCurrentVideo();
+      document.getElementById('videoPlaceholder').style.display = 'none';
+      document.getElementById('ytPlayerContainer').style.display = 'block';
+      ytActive = true;
+      syncVideoPlayerVisibility();
+      if (!window.YT || !window.YT.Player) {
+        window.onYouTubeIframeAPIReady = () => createYT(id);
+        if (!document.getElementById('ytIframeApiScript')) {
+          const tag = document.createElement('script');
+          tag.id = 'ytIframeApiScript';
+          tag.src = 'https://www.youtube.com/iframe_api';
+          document.head.appendChild(tag);
+        }
+      } else if (ytPlayer && ytReady) {
+        ytPlayer.loadVideoById(id);
+        ytPlayer.setPlaybackRate(speeds[speedIdx]);
+      } else {
+        createYT(id);
+      }
+    }
+
+    function createYT(id) {
+      document.getElementById('ytPlayerContainer').innerHTML = '<div id="ytInner"></div>';
+      const playerVars = { rel: 0 };
+      if (window.location.protocol.startsWith('http')) {
+        playerVars.origin = window.location.origin;
+      }
+      ytPlayer = new YT.Player('ytInner', {
+        height: '100%',
+        width: '100%',
+        videoId: id,
+        playerVars,
+        events: {
+          onReady: (e) => {
+            ytReady = true;
+            try {
+              const iframe = e.target.getIframe();
+              if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            } catch (err) { }
+            ytPlayer.setPlaybackRate(speeds[speedIdx]);
+          },
+          onError: (e) => {
+            const code = e && e.data;
+            if (code === 101 || code === 150) {
+              showToast('YouTube owner disabled embedding for this video (check "Allow embedding" in YouTube Studio).', true);
+            } else {
+              showToast('YouTube player error (' + code + '). Try enabling "Clips in new tab".', true);
+            }
+          }
+        }
+      });
+    }
+
+    function jumpToEvent(idx) {
+      const ev = state.events[idx];
+      if (!ev) return;
+      const target = Math.max(0, ev.time - getLeadIn());
+      const useExternal = document.getElementById('externalTabChk').checked;
+      const activeYtId = extractYouTubeId(state.ytUrl);
+
+      if (!useExternal && ytActive && ytPlayer && ytReady && (!ev.ytVideoId || ev.ytVideoId === activeYtId)) {
+        ytPlayer.seekTo(target, true);
+        ytPlayer.playVideo();
+      } else if (!useExternal && ytActive && ytPlayer && ytReady && ev.ytVideoId) {
+        state.ytUrl = `https://youtu.be/${ev.ytVideoId}`;
+        document.getElementById('ytUrlInput').value = state.ytUrl;
+        ytPlayer.loadVideoById({ videoId: ev.ytVideoId, startSeconds: target });
+      } else {
+        openYouTubeExternal(target, ev.ytVideoId || activeYtId);
+      }
+    }
+
+    function getCurrentTime() {
+      if (ytPlayer && ytReady && ytPlayer.getCurrentTime) return ytPlayer.getCurrentTime() || 0;
+      return 0;
+    }
+
+    function seekRelative(delta) {
+      const target = Math.max(0, getCurrentTime() + delta);
+      if (ytPlayer && ytReady) {
+        ytPlayer.seekTo(target, true);
+        ytPlayer.playVideo();
+      }
+    }
+
+    function togglePlay() {
+      if (ytPlayer && ytReady) {
+        ytPlayer.getPlayerState() === 1 ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+      }
+    }
+
+    function cycleSpeed() {
+      speedIdx = (speedIdx + 1) % speeds.length;
+      const rate = speeds[speedIdx];
+      document.getElementById('speedBtn').textContent = rate.toFixed(1) + 'x';
+      if (ytPlayer && ytReady) ytPlayer.setPlaybackRate(rate);
+    }
+
+    function getLeadIn() {
+      const val = parseInt(document.getElementById('leadInSec').value, 10);
+      return Number.isFinite(val) && val >= 0 ? val : 0;
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    function updateClock() {
+      document.getElementById('timeDisplay').textContent = formatTime(getCurrentTime());
+    }
+
+    // --- Filtering & Rendering ---
+    function compareEventsAsc(a, b) {
+      if ((a.date || '') !== (b.date || '')) return (b.date || '').localeCompare(a.date || '');
+      if ((a.game || '') !== (b.game || '')) return (a.game || '').localeCompare(b.game || '');
+      const pa = PERIOD_ORDER[a.period] || 99;
+      const pb = PERIOD_ORDER[b.period] || 99;
+      if (pa !== pb) return pa - pb;
+      return a.time - b.time;
+    }
+
+    function getGameScopedEvents() {
+      const gf = document.getElementById('filterGame').value;
+      if (gf === 'ALL') return state.events;
+      return state.events.filter(ev => ev.gameKey === gf);
+    }
+
+    function getFilteredEvents() {
+      const per = document.getElementById('filterPeriod').value;
+      const pf = document.getElementById('filterPlayer').value;
+      const ef = document.getElementById('filterEvent').value;
+      return getGameScopedEvents().filter(ev => {
+        if (per !== 'ALL' && ev.period !== per) return false;
+        if (pf !== 'ALL' && ev.player !== pf && !(ev.onIce && ev.onIce.includes(pf))) return false;
+        if (ef === 'Shot' && ev.type !== 'Shot') return false;
+        if (ef === 'SC' && !ev.scoringChance) return false;
+        if (ef === 'Faceoff' && ev.type !== 'Faceoff') return false;
+        if (ef === 'Turnover' && ev.type !== 'Turnover') return false;
+        if (ef === 'Penalty' && ev.type !== 'Penalty') return false;
+        if (ef === 'Goal' && !(ev.detail === 'Goal' || ev.type === 'Goal')) return false;
+        return true;
+      });
+    }
+
+    function dotColor(d) {
+      if (d === 'Goal') return '#16a34a';
+      if (d === 'Goalie Save' || d === 'SOG') return '#2563eb';
+      if (d === 'Blocked (Def)' || d === 'Blocked') return '#9333ea';
+      return '#eab308';
+    }
+
+    function renderAll() {
+      const scoped = getGameScopedEvents();
+      const games = getUniqueGames();
+      const gf = document.getElementById('filterGame').value;
+      const badge = state.events.length
+        ? (gf === 'ALL' && games.length > 1
+          ? `${games.length} games · ${scoped.length} events`
+          : `${scoped.length} events`)
+        : 'No game loaded';
+      document.getElementById('gameMetaBadge').textContent = badge;
+      document.getElementById('statsTitle').textContent =
+        gf === 'ALL' && games.length > 1 ? 'Season Player Stats' : 'Player Stats Summary';
+
+      renderFilterDropdown();
+      renderRink();
+      renderStats();
+      renderLog();
+    }
+
+    function renderFilterDropdown() {
+      const sel = document.getElementById('filterPlayer');
+      const cur = sel.value;
+      const players = new Set(state.roster.filter(p => p && p !== 'Opp' && p !== 'Team'));
+      state.events.forEach(e => { if (e.player && e.player !== 'Opp' && e.player !== 'Team') players.add(e.player); });
+      const sortedPlayers = Array.from(players).sort(comparePlayerIds);
+      sel.innerHTML = '<option value="ALL">All Players</option>' +
+        sortedPlayers.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(formatPlayer(p))}</option>`).join('');
+      if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+    }
+
+    function renderRink() {
+      const teamFilter = document.getElementById('rinkTeamFilter').value;
+      const filtered = getFilteredEvents().filter(e =>
+        e.type === 'Shot' && e.x !== null && (teamFilter === 'BOTH' || e.team === teamFilter)
+      );
+      document.getElementById('shotLayer').innerHTML = filtered.map(ev => {
+        const cx = (ev.x / 100) * 400;
+        const cy = (ev.y / 100) * 440;
+        const ring = ev.scoringChance
+          ? `<circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="#f59e0b" stroke-width="2.5"/>`
+          : '';
+        const strTag = ev.strength && ev.strength !== 'EV' ? ` [${ev.strength}]` : '';
+        const title = `${ev.gameKey} | ${ev.period} ${formatTime(ev.time)} | ${ev.team} ${formatPlayer(ev.player)} - ${ev.detail}${strTag}${ev.scoringChance ? ' (SC)' : ''}`;
+        return `<g style="cursor:pointer;" data-event-idx="${ev._idx}">
+          <title>${escapeHtml(title)}</title>
+          ${ring}
+          <circle cx="${cx}" cy="${cy}" r="7" fill="${dotColor(ev.detail)}" stroke="${ev.team === 'Us' ? '#0f172a' : '#ef4444'}" stroke-width="2"/>
+        </g>`;
+      }).join('');
+    }
+
+    function parsePenaltyMinutes(detail) {
+      const m = String(detail || '').match(/\d+/);
+      return m ? parseInt(m[0], 10) : 0;
+    }
+
+    function renderStats() {
+      const scoped = getGameScopedEvents();
+      const map = {};
+      const ensure = p => {
+        if (!p || p === 'Opp' || p === 'Team') return null;
+        if (!map[p]) map[p] = { g: 0, ppg: 0, pkg: 0, sog: 0, blkd: 0, miss: 0, sc: 0, fow: 0, fol: 0, ga: 0, tk: 0, pim: 0, pm: 0 };
+        return map[p];
+      };
+      state.roster.forEach(ensure);
+
+      let usSog = 0, oppSog = 0, usSC = 0, oppSC = 0, usGoals = 0, oppGoals = 0;
+
+      scoped.forEach(ev => {
+        if (ev.type === 'Shot') {
+          const isGoal = ev.detail === 'Goal';
+          const isSave = ev.detail === 'Goalie Save' || ev.detail === 'SOG';
+          const isSog = isGoal || isSave;
+          if (ev.team === 'Us') {
+            if (isGoal) usGoals++;
+            if (isSog) usSog++;
+            if (ev.scoringChance) usSC++;
+            const row = ensure(ev.player);
+            if (row) {
+              if (isGoal) {
+                row.g++; row.sog++;
+                if (ev.strength === 'PP') row.ppg++;
+                else if (ev.strength === 'PK') row.pkg++;
+              }
+              else if (isSave) row.sog++;
+              else if (ev.detail === 'Blocked (Def)' || ev.detail === 'Blocked') row.blkd++;
+              else row.miss++;
+              if (ev.scoringChance) row.sc++;
+            }
+          } else {
+            if (isGoal) oppGoals++;
+            if (isSog) oppSog++;
+            if (ev.scoringChance) oppSC++;
+          }
+        }
+        if (ev.type === 'Goal') {
+          if (ev.team === 'Us') usGoals++;
+          else oppGoals++;
+        }
+        if (ev.type === 'Faceoff' && ev.team === 'Us') {
+          const row = ensure(ev.player);
+          if (row) ev.detail === 'Win' ? row.fow++ : row.fol++;
+        }
+        if (ev.type === 'Turnover' && ev.team === 'Us') {
+          const row = ensure(ev.player);
+          if (row) {
+            if (ev.detail === 'Giveaway') row.ga++;
+            else if (ev.detail === 'Takeaway') row.tk++;
+          }
+        }
+        if (ev.type === 'Penalty' && ev.team === 'Us') {
+          const row = ensure(ev.player);
+          if (row) row.pim += parsePenaltyMinutes(ev.detail);
+        }
+        if ((ev.detail === 'Goal' || ev.type === 'Goal') && ev.onIce && ev.onIce.length) {
+          const delta = ev.team === 'Us' ? 1 : -1;
+          ev.onIce.forEach(p => { const row = ensure(p); if (row) row.pm += delta; });
+        }
+      });
+
+      document.getElementById('teamTotals').textContent =
+        `Score: Us ${usGoals} - Opp ${oppGoals} | SOG: ${usSog}-${oppSog} | SC: ${usSC}-${oppSC}`;
+
+      document.getElementById('statsBody').innerHTML = Object.entries(map)
+        .sort(([a], [b]) => comparePlayerIds(a, b))
+        .map(([p, s]) => {
+        const shPct = s.sog ? Math.round((s.g / s.sog) * 100) + '%' : '—';
+        return `
+        <tr>
+          <td><strong>${escapeHtml(formatPlayer(p))}</strong></td>
+          <td>${s.g}</td>
+          <td>${s.ppg}</td>
+          <td>${s.pkg}</td>
+          <td>${s.sog}</td>
+          <td style="color:var(--muted);">${shPct}</td>
+          <td>${s.blkd}</td>
+          <td>${s.miss}</td>
+          <td>${s.sc}</td>
+          <td>${s.fow}-${s.fol}</td>
+          <td>${s.ga}</td>
+          <td>${s.tk}</td>
+          <td>${s.pim}</td>
+          <td style="color:${s.pm > 0 ? 'var(--green)' : s.pm < 0 ? 'var(--red)' : 'var(--text)'}; font-weight:700;">
+            ${s.pm > 0 ? '+' + s.pm : s.pm}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderLog() {
+      const showGameCol = document.getElementById('filterGame').value === 'ALL' && getUniqueGames().length > 1;
+      document.getElementById('logGameCol').style.display = showGameCol ? '' : 'none';
+      const filtered = getFilteredEvents().slice().sort(compareEventsAsc);
+
+      document.getElementById('logBody').innerHTML = filtered.map(ev => {
+        const ytLink = buildEventYouTubeLink(ev);
+        return `<tr>
+          ${showGameCol ? `<td style="color:var(--muted);">${escapeHtml(ev.gameKey)}</td>` : ''}
+          <td>${escapeHtml(ev.period)}</td>
+          <td><span class="link-btn" data-event-idx="${ev._idx}">${formatTime(ev.time)}</span></td>
+          <td><span class="pill-tag ${ev.team === 'Us' ? 'tag-us' : 'tag-opp'}">${escapeHtml(ev.team)}</span></td>
+          <td><strong>${escapeHtml(formatPlayer(ev.player))}</strong></td>
+          <td>${escapeHtml(ev.type)}</td>
+          <td>
+            ${escapeHtml(ev.detail)}
+            ${ev.strength === 'PP' ? '<span class="pill-tag tag-pp">PP</span>' : ev.strength === 'PK' ? '<span class="pill-tag tag-pk">PK</span>' : ''}
+            ${ev.scoringChance ? '<span class="pill-tag tag-sc">★ SC</span>' : ''}
+            ${ev.note ? `<span style="color:var(--muted);">(${escapeHtml(ev.note)})</span>` : ''}
+          </td>
+          <td style="color:var(--muted);" title="${ev.onIce ? escapeHtml(ev.onIce.map(p => formatPlayer(p)).join(', ')) : ''}">${ev.onIce ? escapeHtml(ev.onIce.join(' ')) : ''}</td>
+          <td>${ytLink ? `<a class="link-btn" href="${escapeHtml(ytLink)}" target="_blank" rel="noopener">▶ YT</a>` : '<span style="color:var(--muted);">—</span>'}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function downloadRinkPNG() {
+      const xml = new XMLSerializer().serializeToString(document.getElementById('rinkSvg'));
+      const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = 800;
+        c.height = 880;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, 800, 880);
+        ctx.drawImage(img, 0, 0, 800, 880);
+        URL.revokeObjectURL(url);
+        const a = document.createElement('a');
+        a.href = c.toDataURL('image/png');
+        const gf = document.getElementById('filterGame').value;
+        const base = (gf === 'ALL' ? 'season' : gf).replace(/[^a-zA-Z0-9_-]+/g, '_');
+        a.download = `${base}_shotmap.png`;
+        a.click();
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        showToast('Failed to render PNG.', true);
+      };
+      img.src = url;
+    }
+
+    document.addEventListener('keydown', e => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); seekRelative(-3); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); seekRelative(3); }
+    });
+  </script>
+</body>
+
+</html>
