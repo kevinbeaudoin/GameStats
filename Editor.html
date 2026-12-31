@@ -666,7 +666,7 @@
       <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px;"
         title="Seconds subtracted from timestamp when seeking or opening YouTube links">
         Lead-in:
-        <input id="leadInSec" type="number" value="3" min="0" max="15" style="width:44px;"
+        <input id="leadInSec" type="number" value="5" min="0" max="15" style="width:44px;"
           oninput="renderAll()" />s
       </label>
       <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px; cursor:pointer;"
@@ -978,8 +978,18 @@
         <button class="primary" onclick="addPlayer()">+ Save</button>
       </div>
       <p style="margin:0 0 8px 0; font-size:11px; color:var(--muted);">Click a player pill to edit their name, or × to
-        remove.</p>
-      <div class="roster-bar" id="rosterModalBar" style="margin-bottom:14px;"></div>
+        remove. Saved automatically in this browser.</p>
+      <div class="roster-bar" id="rosterModalBar" style="margin-bottom:12px;"></div>
+      <div style="padding-top:10px; border-top:1px solid var(--border); margin-bottom:12px;">
+        <label style="display:block; font-size:11px; color:var(--muted); font-weight:600; margin-bottom:5px;">
+          Or import from your Google Sheet's <code>Roster</code> tab:
+        </label>
+        <div style="display:flex; gap:6px;">
+          <input id="rosterSheetUrlInput" type="text" placeholder="Paste shared Google Sheet URL..." style="flex:1;"
+            onkeydown="if(event.key==='Enter') importRosterFromSheet()" />
+          <button onclick="importRosterFromSheet()">⬇ Import</button>
+        </div>
+      </div>
       <div style="display:flex; justify-content:flex-end;">
         <button onclick="closeRosterModal()">Done</button>
       </div>
@@ -1549,6 +1559,80 @@
           ${escapeHtml(formatPlayer(p, 'full'))} <span class="pill-remove" data-remove-player="${escapeHtml(p)}" title="Remove">×</span>
         </span>
       `).join('');
+    }
+
+    function importRosterFromSheet() {
+      const url = document.getElementById('rosterSheetUrlInput').value.trim();
+      const m = url.match(/docs\.google\.com\/spreadsheets\/d\/(?!e\/)([a-zA-Z0-9_-]+)/);
+      if (!m) {
+        showToast('Paste a shared Google Sheet URL (https://docs.google.com/spreadsheets/d/.../edit).', true);
+        return;
+      }
+      const sheetId = m[1];
+      const cbName = '__editorRosterCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+      const script = document.createElement('script');
+      let done = false;
+      const cleanup = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        delete window[cbName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        showToast('Timed out loading Roster tab. Ensure the sheet is shared as Anyone with link → Viewer.', true);
+      }, 10000);
+
+      window[cbName] = (resp) => {
+        cleanup();
+        if (!resp || resp.status === 'error' || !resp.table) {
+          showToast('Could not read Roster tab from Google Sheet.', true);
+          return;
+        }
+        const cols = resp.table.cols || [];
+        const hasColLabels = cols.some(c => c && c.label && c.label.trim());
+        const cellStr = c => (!c ? '' : (typeof c.f === 'string' && c.f.trim() ? c.f.trim() : String(c.v ?? '').trim()));
+        const dataRows = (resp.table.rows || []).map(r => (r.c || []).map(cellStr));
+        const rows = hasColLabels ? [cols.map(c => (c && c.label ? c.label.trim() : '')), ...dataRows] : dataRows;
+        if (!rows.length) { showToast('Roster tab is empty.', true); return; }
+        const first = rows[0].map(h => h.toLowerCase());
+        if (first.some(h => h === 'period' || h === 'event' || h === 'detail' || h === 'game')) {
+          showToast('No "Roster" tab found in that Google Sheet.', true);
+          return;
+        }
+        const hasHeader = first.some(h => h.includes('player') || h.includes('number') || h === '#' || h.includes('name') || h.includes('nom'));
+        const iNum = hasHeader ? first.findIndex(h => h.includes('player') || h.includes('number') || h === '#' || h.includes('num')) : 0;
+        const iName = hasHeader ? first.findIndex(h => h.includes('name') || h.includes('nom')) : 1;
+        const numCol = iNum >= 0 ? iNum : 0;
+        const nameCol = iName >= 0 ? iName : 1;
+        const importedRoster = [];
+        const importedNames = {};
+        for (let i = hasHeader ? 1 : 0; i < rows.length; i++) {
+          let num = (rows[i][numCol] || '').trim();
+          const name = (rows[i][nameCol] || '').trim();
+          if (!num || num === 'Opp' || num === 'Team') continue;
+          if (/^\d+$/.test(num)) num = '#' + num;
+          if (!importedRoster.includes(num)) importedRoster.push(num);
+          if (name) importedNames[num] = name;
+        }
+        if (!importedRoster.length) { showToast('No players found in Roster tab.', true); return; }
+        state.roster = importedRoster;
+        state.playerNames = { ...(state.playerNames || {}), ...importedNames };
+        lastSelectedPlayer = state.roster[0];
+        persist();
+        renderAll();
+        renderRosterModal();
+        showToast(`Imported ${importedRoster.length} players from Google Sheet!`);
+      };
+
+      script.onerror = () => {
+        cleanup();
+        showToast('Failed to reach Google Sheets.', true);
+      };
+
+      script.src = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:json;responseHandler:${cbName}&sheet=Roster&_=${Date.now()}`;
+      document.head.appendChild(script);
     }
 
     // --- Unified Top-Right Event Popup ---
