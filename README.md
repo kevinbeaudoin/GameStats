@@ -98,6 +98,7 @@ A lightweight, browser-based video tagging and game review suite for tracking ho
 | `M` | `Notes` | `rebound` | Optional free-text note. |
 | `N` | `YouTube Link` | `https://youtu.be/...` | Direct link to the clip with lead-in subtracted. |
 | `O` | `Strength` | `PP` | `EV` (Even Strength), `PP` (Power Play), or `PK` (Shorthanded) on shots and goals. |
+| `P` | `Assists` | `#84 #62` | Space-separated player numbers (0–2 assists) on Our Team goals. |
 
 ---
 
@@ -128,6 +129,8 @@ Paste these formulas into **Row 2** and drag down for your roster:
 | `O` | `PPG` | `=COUNTIFS('Event Log'!$E:$E,"Us",'Event Log'!$F:$F,$A2,'Event Log'!$G:$G,"Shot",'Event Log'!$H:$H,"Goal",'Event Log'!$O:$O,"PP")` |
 | `P` | `PKG` | `=COUNTIFS('Event Log'!$E:$E,"Us",'Event Log'!$F:$F,$A2,'Event Log'!$G:$G,"Shot",'Event Log'!$H:$H,"Goal",'Event Log'!$O:$O,"PK")` |
 | `Q` | `PIM` | `=2*COUNTIFS('Event Log'!$E:$E,"Us",'Event Log'!$F:$F,$A2,'Event Log'!$G:$G,"Penalty",'Event Log'!$H:$H,"2 min")+4*COUNTIFS('Event Log'!$E:$E,"Us",'Event Log'!$F:$F,$A2,'Event Log'!$G:$G,"Penalty",'Event Log'!$H:$H,"4 min")+5*COUNTIFS('Event Log'!$E:$E,"Us",'Event Log'!$F:$F,$A2,'Event Log'!$G:$G,"Penalty",'Event Log'!$H:$H,"5 min")+10*COUNTIFS('Event Log'!$E:$E,"Us",'Event Log'!$F:$F,$A2,'Event Log'!$G:$G,"Penalty",'Event Log'!$H:$H,"10 min")` |
+| `R` | `A` | `=SUMPRODUCT(('Event Log'!$E$2:$E="Us")*(('Event Log'!$G$2:$G="Goal")+('Event Log'!$H$2:$H="Goal")>0)*ISNUMBER(SEARCH(" "&$A2&" "," "&'Event Log'!$P$2:$P&" ")))` |
+| `S` | `PTS` | `=B2+R2` |
 
 > **Why the `+/-` formula pads with spaces:** Searching for `" "&$A2&" "` inside `" "&'Event Log'!$J$2:$J&" "` guarantees `#6` never falsely matches `#63` or `#66`.
 

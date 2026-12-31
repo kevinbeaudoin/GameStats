@@ -768,6 +768,8 @@
               <tr>
                 <th>Player</th>
                 <th>G</th>
+                <th>A</th>
+                <th>PTS</th>
                 <th>PPG</th>
                 <th>PKG</th>
                 <th>SOG</th>
@@ -935,6 +937,14 @@
       <div class="roster-bar" id="popupRosterBar"></div>
     </div>
 
+    <!-- Assists Picker (shown for Our Team Goals) -->
+    <div class="popup-onice-box" id="popupAssistsBox" style="background:rgba(56,189,248,0.08); border-color:rgba(56,189,248,0.35);">
+      <div class="popup-step-label" style="margin-top:0;">
+        <span>Assists (tap up to 2 — optional)</span>
+      </div>
+      <div class="roster-bar" id="popupAssistsBar"></div>
+    </div>
+
     <!-- On-Ice (+/-) Picker (shown for Goal shots & Goal +/- events) -->
     <div class="popup-onice-box" id="popupOnIceBox">
       <div class="popup-step-label" style="margin-top:0;">
@@ -1021,6 +1031,10 @@
           <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--amber);">
             <input type="checkbox" id="editSC" /> ★ Scoring Chance
           </label>
+        </div>
+        <div class="form-field full" id="editAssistsWrap">
+          <label>Assists — space separated (max 2, e.g. #84 #62)</label>
+          <input id="editAssists" type="text" />
         </div>
         <div class="form-field full">
           <label>On Ice (+/-) — space separated (e.g. #63 #10 #22)</label>
@@ -1142,6 +1156,7 @@
       strength: 'EV',
       x: null,
       y: null,
+      assists: new Set(),
       onIce: new Set(),
       wasPlaying: false
     };
@@ -1198,6 +1213,23 @@
         renderPopupRoster();
       });
 
+      document.getElementById('popupAssistsBar').addEventListener('click', e => {
+        const pill = e.target.closest('[data-popup-assist]');
+        if (!pill) return;
+        const p = pill.dataset.popupAssist;
+        if (draft.assists.has(p)) {
+          draft.assists.delete(p);
+          pill.classList.remove('selected');
+        } else {
+          if (draft.assists.size >= 2) {
+            showToast('Maximum 2 assists per goal.', true);
+            return;
+          }
+          draft.assists.add(p);
+          pill.classList.add('selected');
+        }
+      });
+
       document.getElementById('popupOnIceBar').addEventListener('click', e => {
         const pill = e.target.closest('[data-popup-onice]');
         if (!pill) return;
@@ -1230,6 +1262,7 @@
       return {
         ...ev,
         id: String(ev.id ?? makeId()),
+        assists: Array.isArray(ev.assists) ? ev.assists : [],
         onIce: Array.isArray(ev.onIce) ? ev.onIce : []
       };
     }
@@ -1541,6 +1574,7 @@
         strength: 'EV',
         x: prefillX,
         y: prefillY,
+        assists: new Set(),
         onIce: new Set(),
         wasPlaying
       };
@@ -1578,6 +1612,7 @@
         document.getElementById('popupSaveBtn').disabled = false;
       }
       renderPopupRoster();
+      renderPopupAssists();
       renderPopupOnIce();
       updatePopupOnIceBox();
 
@@ -1649,7 +1684,10 @@
 
     function updatePopupOnIceBox() {
       const box = document.getElementById('popupOnIceBox');
+      const assistsBox = document.getElementById('popupAssistsBox');
       const showOnIce = draft.type === 'Goal' || (draft.type === 'Shot' && draft.detail === 'Goal');
+      const showAssists = showOnIce && draft.team === 'Us';
+      assistsBox.classList.toggle('open', showAssists);
       box.classList.toggle('open', showOnIce);
       box.classList.toggle('opp-goal', draft.team === 'Opponent');
       const ppHint = draft.strength === 'PP' ? ' (PP goal — usually leave blank)' : ' (blank for PP/SH)';
@@ -1711,6 +1749,12 @@
       ).join('');
     }
 
+    function renderPopupAssists() {
+      document.getElementById('popupAssistsBar').innerHTML = state.roster.map(p =>
+        `<span class="player-pill ${draft.assists.has(p) ? 'selected' : ''}" data-popup-assist="${escapeHtml(p)}" title="${escapeHtml(formatPlayer(p, 'full'))}">${escapeHtml(formatPlayer(p, 'short'))}</span>`
+      ).join('');
+    }
+
     function renderPopupOnIce() {
       document.getElementById('popupOnIceBar').innerHTML = state.roster.map(p =>
         `<span class="player-pill ${draft.onIce.has(p) ? 'selected' : ''}" data-popup-onice="${escapeHtml(p)}" title="${escapeHtml(formatPlayer(p, 'full'))}">${escapeHtml(formatPlayer(p, 'short'))}</span>`
@@ -1740,6 +1784,7 @@
         scoringChance: draft.type === 'Shot' ? document.getElementById('popupScoringChanceChk').checked : false,
         x: draft.type === 'Shot' ? draft.x : null,
         y: draft.type === 'Shot' ? draft.y : null,
+        assists: (isGoalOnIce && draft.team === 'Us') ? Array.from(draft.assists) : [],
         onIce: isGoalOnIce ? Array.from(draft.onIce) : [],
         note: document.getElementById('popupNoteInput').value.trim()
       };
@@ -1760,6 +1805,8 @@
       document.getElementById('editTeam').value = ev.team;
       document.getElementById('editPlayer').value = ev.player;
       document.getElementById('editSC').checked = !!ev.scoringChance;
+      document.getElementById('editAssists').value = (ev.assists || []).join(' ');
+      document.getElementById('editAssistsWrap').style.display = (ev.type === 'Goal' || ev.detail === 'Goal') ? 'flex' : 'none';
       document.getElementById('editOnIce').value = (ev.onIce || []).join(' ');
       document.getElementById('editNote').value = ev.note || '';
       const detailSel = document.getElementById('editDetail');
@@ -1792,6 +1839,8 @@
       ev.detail = document.getElementById('editDetail').value;
       if (ev.type === 'Shot' || ev.type === 'Goal') ev.strength = document.getElementById('editStrength').value;
       if (ev.type === 'Shot') ev.scoringChance = document.getElementById('editSC').checked;
+      const rawAssists = document.getElementById('editAssists').value.trim();
+      ev.assists = rawAssists ? rawAssists.split(/[\s,]+/).filter(Boolean).slice(0, 2) : [];
       const raw = document.getElementById('editOnIce').value.trim();
       ev.onIce = raw ? raw.split(/[\s,]+/).filter(Boolean) : [];
       ev.note = document.getElementById('editNote').value.trim();
@@ -1833,9 +1882,15 @@
       const per = document.getElementById('filterPeriod').value;
       const pf = document.getElementById('filterPlayer').value;
       const ef = document.getElementById('filterEvent').value;
+      const includeOnIce = ef === 'ALL' || ef === 'Goal';
       return state.events.filter(ev => {
         if (per !== 'ALL' && ev.period !== per) return false;
-        if (pf !== 'ALL' && ev.player !== pf && !(ev.onIce && ev.onIce.includes(pf))) return false;
+        if (pf !== 'ALL') {
+          const match = ev.player === pf
+            || (includeOnIce && ev.onIce && ev.onIce.includes(pf))
+            || (includeOnIce && ev.assists && ev.assists.includes(pf));
+          if (!match) return false;
+        }
         if (ef === 'Shot' && ev.type !== 'Shot') return false;
         if (ef === 'SC' && !ev.scoringChance) return false;
         if (ef === 'Faceoff' && ev.type !== 'Faceoff') return false;
@@ -1913,7 +1968,7 @@
       const map = {};
       const ensure = p => {
         if (!p || p === 'Opp' || p === 'Team') return null;
-        if (!map[p]) map[p] = { g: 0, ppg: 0, pkg: 0, sog: 0, blkd: 0, miss: 0, sc: 0, fow: 0, fol: 0, ga: 0, tk: 0, pim: 0, pm: 0 };
+        if (!map[p]) map[p] = { g: 0, a: 0, ppg: 0, pkg: 0, sog: 0, blkd: 0, miss: 0, sc: 0, fow: 0, fol: 0, ga: 0, tk: 0, pim: 0, pm: 0 };
         return map[p];
       };
       state.roster.forEach(ensure);
@@ -1966,6 +2021,9 @@
           const row = ensure(ev.player);
           if (row) row.pim += parsePenaltyMinutes(ev.detail);
         }
+        if ((ev.detail === 'Goal' || ev.type === 'Goal') && ev.team === 'Us' && ev.assists && ev.assists.length) {
+          ev.assists.forEach(p => { const row = ensure(p); if (row) row.a++; });
+        }
         if ((ev.detail === 'Goal' || ev.type === 'Goal') && ev.onIce && ev.onIce.length) {
           const delta = ev.team === 'Us' ? 1 : -1;
           ev.onIce.forEach(p => { const row = ensure(p); if (row) row.pm += delta; });
@@ -1983,6 +2041,8 @@
         <tr>
           <td><strong>${escapeHtml(formatPlayer(p, 'full'))}</strong></td>
           <td>${s.g}</td>
+          <td>${s.a}</td>
+          <td><strong>${s.g + s.a}</strong></td>
           <td>${s.ppg}</td>
           <td>${s.pkg}</td>
           <td>${s.sog}</td>
@@ -2023,6 +2083,7 @@
           <td>
             ${escapeHtml(ev.detail)}
             ${ev.strength === 'PP' ? '<span class="pill-tag tag-pp">PP</span>' : ev.strength === 'PK' ? '<span class="pill-tag tag-pk">PK</span>' : ''}
+            ${ev.assists && ev.assists.length ? `<span class="pill-tag tag-us" title="${escapeHtml(ev.assists.map(p => formatPlayer(p, 'full')).join(', '))}">A: ${escapeHtml(ev.assists.join(' '))}</span>` : ''}
             ${ev.scoringChance ? '<span class="pill-tag tag-sc">★ SC</span>' : ''}
             ${ev.note ? `<span style="color:var(--muted);">(${escapeHtml(ev.note)})</span>` : ''}
           </td>
@@ -2049,7 +2110,7 @@
     }
 
     function getExportRows(eventsList) {
-      const headers = ['Date', 'Game', 'Period', 'Time', 'Team', 'Player', 'Event', 'Detail', 'Scoring Chance', 'On Ice (+/-)', 'X%', 'Y%', 'Notes', 'YouTube Link', 'Strength'];
+      const headers = ['Date', 'Game', 'Period', 'Time', 'Team', 'Player', 'Event', 'Detail', 'Scoring Chance', 'On Ice (+/-)', 'X%', 'Y%', 'Notes', 'YouTube Link', 'Strength', 'Assists'];
       const sorted = eventsList.slice().sort(compareEventsAsc);
       const rows = sorted.map(ev => [
         state.gameDate || todayISO(),
@@ -2066,7 +2127,8 @@
         ev.y ?? '',
         ev.note || '',
         buildYouTubeLink(ev.time),
-        ev.strength || ((ev.type === 'Shot' || ev.type === 'Goal') ? 'EV' : '')
+        ev.strength || ((ev.type === 'Shot' || ev.type === 'Goal') ? 'EV' : ''),
+        ev.assists ? ev.assists.join(' ') : ''
       ]);
       return { headers, rows };
     }
