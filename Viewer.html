@@ -401,18 +401,252 @@
     .toast.error {
       background: #b91c1c;
     }
+
+    /* Global Filter Bar */
+    .global-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      padding: 8px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .global-filter-bar label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    /* Sticky first column for Stats table horizontal scroll */
+    #statsCard th:first-child,
+    #statsCard td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+    }
+
+    #statsCard th:first-child {
+      z-index: 3;
+      background: #172033;
+    }
+
+    /* Mobile-only UI (hidden on desktop) */
+    .mobile-only {
+      display: none;
+    }
+
+    .mobile-score-strip {
+      display: none;
+      padding: 7px 14px;
+      background: #162033;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      text-align: center;
+    }
+
+    .mobile-tabs {
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 49px;
+      z-index: 25;
+    }
+
+    .mobile-tabs button {
+      padding: 9px 6px;
+      font-size: 13px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .mobile-tabs button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    .mobile-clip-list {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .clip-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .clip-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .clip-card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .clip-watch-btn {
+      background: #0284c7;
+      border-color: #0369a1;
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 720px) {
+      header {
+        padding: 8px 12px;
+        gap: 6px;
+      }
+
+      header h1 {
+        font-size: 14px;
+      }
+
+      .header-main {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      #filterGame {
+        flex: 1;
+        min-width: 0 !important;
+      }
+
+      #gameMetaBadge {
+        display: none;
+      }
+
+      .mobile-only {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .toolbar,
+      .sheet-bar,
+      .video-controls-bar {
+        display: none;
+      }
+
+      body.mobile-options-open .toolbar,
+      body.mobile-options-open .sheet-bar,
+      body.mobile-options-open .video-controls-bar {
+        display: flex;
+      }
+
+      body.mobile-options-open .toolbar {
+        width: 100%;
+        padding-top: 4px;
+      }
+
+      .mobile-score-strip {
+        display: block;
+      }
+
+      .mobile-tabs {
+        display: grid;
+      }
+
+      .global-filter-bar {
+        padding: 8px 12px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .global-filter-bar label {
+        display: none;
+      }
+
+      .global-filter-bar #filterPlayer {
+        grid-column: span 2;
+      }
+
+      input,
+      select {
+        font-size: 16px;
+        padding: 8px 10px;
+      }
+
+      .page-shell {
+        padding: 10px 10px 28px 10px;
+      }
+
+      .rink-wrapper {
+        max-width: 100%;
+      }
+
+      .table-wrap {
+        max-height: none;
+      }
+
+      /* Mobile tab visibility */
+      body[data-mobile-tab="map"] #statsCard,
+      body[data-mobile-tab="map"] #logCard {
+        display: none;
+      }
+
+      body[data-mobile-tab="stats"] #mapCard,
+      body[data-mobile-tab="stats"] #logCard {
+        display: none;
+      }
+
+      body[data-mobile-tab="clips"] #mapCard,
+      body[data-mobile-tab="clips"] #statsCard {
+        display: none;
+      }
+
+      #logTableWrap {
+        display: none;
+      }
+
+      .mobile-clip-list {
+        display: flex;
+      }
+    }
   </style>
 </head>
 
-<body>
+<body data-mobile-tab="map">
 
   <header>
-    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-      <h1>🏒 Hockey Game Viewer</h1>
+    <div class="header-main" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <h1>🏒 Viewer</h1>
       <select id="filterGame" onchange="onGameSelectionChange()" style="min-width:190px; font-weight:600;">
         <option value="ALL">All Games (Season)</option>
       </select>
       <span class="game-meta" id="gameMetaBadge">No game loaded</span>
+      <button id="mobileOptionsBtn" class="mobile-only" onclick="toggleMobileOptions()"
+        title="Sheet, YouTube &amp; File options" style="padding:7px 10px;">⚙</button>
     </div>
     <div class="toolbar">
       <button class="primary" onclick="document.getElementById('dataFileInput').click()">📂 Open JSON / CSV</button>
@@ -452,6 +686,39 @@
     </label>
   </div>
 
+  <!-- Mobile Score Strip & Tab Navigation -->
+  <div class="mobile-score-strip" id="mobileScoreStrip">No game loaded</div>
+
+  <nav class="mobile-tabs" aria-label="Viewer sections">
+    <button id="tabMapBtn" class="active" onclick="setMobileTab('map')">🗺 Shot Map</button>
+    <button id="tabStatsBtn" onclick="setMobileTab('stats')">📊 Stats</button>
+    <button id="tabClipsBtn" onclick="setMobileTab('clips')">🎬 Clips</button>
+  </nav>
+
+  <!-- Shared Filter Bar (controls Shot Map & Event Log together on Desktop & Mobile) -->
+  <div class="global-filter-bar">
+    <label>Filter:</label>
+    <select id="filterPlayer" onchange="renderAll()">
+      <option value="ALL">All Players</option>
+    </select>
+    <select id="filterEvent" onchange="renderAll()">
+      <option value="ALL">All Events</option>
+      <option value="Shot">Shots Only</option>
+      <option value="SC">Scoring Chances</option>
+      <option value="Faceoff">Faceoffs</option>
+      <option value="Turnover">Turnovers</option>
+      <option value="Penalty">Penalties</option>
+      <option value="Goal">Goals (+/-)</option>
+    </select>
+    <select id="filterPeriod" onchange="renderAll()">
+      <option value="ALL">All Periods</option>
+      <option value="P1">P1</option>
+      <option value="P2">P2</option>
+      <option value="P3">P3</option>
+      <option value="OT">OT</option>
+    </select>
+  </div>
+
   <div class="page-shell">
     <!-- Collapsible Inline Video Player (hidden automatically when Clips in new tab is active) -->
     <div class="card video-card" id="videoCard">
@@ -478,7 +745,7 @@
 
     <!-- MAIN DASHBOARD: 2D Shot Map + Player Stats Summary side-by-side -->
     <div class="dashboard-grid">
-      <div class="card">
+      <div class="card" id="mapCard">
         <div class="card-title">
           <span>2D Shot Map <span style="font-weight:400; color:var(--muted);">(click dot to watch)</span></span>
           <select id="rinkTeamFilter" onchange="renderRink()">
@@ -519,7 +786,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="statsCard">
         <div class="card-title">
           <span id="statsTitle">Player Stats Summary</span>
           <span id="teamTotals" style="font-size:11px; color:var(--muted);"></span>
@@ -551,32 +818,12 @@
     </div>
 
     <!-- FULL-WIDTH EVENT LOG -->
-    <div class="card">
+    <div class="card" id="logCard">
       <div class="card-title">
         <span>Event Log &amp; Video Clips</span>
-        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <select id="filterPeriod" onchange="renderAll()">
-            <option value="ALL">All Periods</option>
-            <option value="P1">P1</option>
-            <option value="P2">P2</option>
-            <option value="P3">P3</option>
-            <option value="OT">OT</option>
-          </select>
-          <select id="filterPlayer" onchange="renderAll()">
-            <option value="ALL">All Players</option>
-          </select>
-          <select id="filterEvent" onchange="renderAll()">
-            <option value="ALL">All Events</option>
-            <option value="Shot">Shots Only</option>
-            <option value="SC">Scoring Chances</option>
-            <option value="Faceoff">Faceoffs</option>
-            <option value="Turnover">Turnovers</option>
-            <option value="Penalty">Penalties</option>
-            <option value="Goal">Goals (+/-)</option>
-          </select>
-        </div>
+        <span id="logCountBadge" style="font-size:11px; color:var(--muted);"></span>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" id="logTableWrap">
         <table>
           <thead>
             <tr>
@@ -594,6 +841,7 @@
           <tbody id="logBody"></tbody>
         </table>
       </div>
+      <div class="mobile-clip-list" id="mobileClipList"></div>
     </div>
   </div>
 
@@ -657,6 +905,11 @@
 
     (function init() {
       document.getElementById('logBody').addEventListener('click', e => {
+        const el = e.target.closest('[data-event-idx]');
+        if (el) jumpToEvent(Number(el.dataset.eventIdx));
+      });
+
+      document.getElementById('mobileClipList').addEventListener('click', e => {
         const el = e.target.closest('[data-event-idx]');
         if (el) jumpToEvent(Number(el.dataset.eventIdx));
       });
@@ -1243,13 +1496,29 @@
       return state.events.filter(ev => ev.gameKey === gf);
     }
 
+    function toggleMobileOptions() {
+      const open = document.body.classList.toggle('mobile-options-open');
+      document.getElementById('mobileOptionsBtn').classList.toggle('active', open);
+    }
+
+    function setMobileTab(tab) {
+      document.body.setAttribute('data-mobile-tab', tab);
+      document.getElementById('tabMapBtn').classList.toggle('active', tab === 'map');
+      document.getElementById('tabStatsBtn').classList.toggle('active', tab === 'stats');
+      document.getElementById('tabClipsBtn').classList.toggle('active', tab === 'clips');
+    }
+
     function getFilteredEvents() {
       const per = document.getElementById('filterPeriod').value;
       const pf = document.getElementById('filterPlayer').value;
       const ef = document.getElementById('filterEvent').value;
+      const includeOnIce = ef === 'ALL' || ef === 'Goal';
       return getGameScopedEvents().filter(ev => {
         if (per !== 'ALL' && ev.period !== per) return false;
-        if (pf !== 'ALL' && ev.player !== pf && !(ev.onIce && ev.onIce.includes(pf))) return false;
+        if (pf !== 'ALL') {
+          const match = ev.player === pf || (includeOnIce && ev.onIce && ev.onIce.includes(pf));
+          if (!match) return false;
+        }
         if (ef === 'Shot' && ev.type !== 'Shot') return false;
         if (ef === 'SC' && !ev.scoringChance) return false;
         if (ef === 'Faceoff' && ev.type !== 'Faceoff') return false;
@@ -1312,6 +1581,7 @@
         const title = `${ev.gameKey} | ${ev.period} ${formatTime(ev.time)} | ${ev.team} ${formatPlayer(ev.player)} - ${ev.detail}${strTag}${ev.scoringChance ? ' (SC)' : ''}`;
         return `<g style="cursor:pointer;" data-event-idx="${ev._idx}">
           <title>${escapeHtml(title)}</title>
+          <circle cx="${cx}" cy="${cy}" r="14" fill="transparent"/>
           ${ring}
           <circle cx="${cx}" cy="${cy}" r="7" fill="${dotColor(ev.detail)}" stroke="${ev.team === 'Us' ? '#0f172a' : '#ef4444'}" stroke-width="2"/>
         </g>`;
@@ -1387,8 +1657,9 @@
         }
       });
 
-      document.getElementById('teamTotals').textContent =
-        `Score: Us ${usGoals} - Opp ${oppGoals} | SOG: ${usSog}-${oppSog} | SC: ${usSC}-${oppSC}`;
+      const summaryText = `Score: Us ${usGoals} - Opp ${oppGoals} | SOG: ${usSog}-${oppSog} | SC: ${usSC}-${oppSC}`;
+      document.getElementById('teamTotals').textContent = summaryText;
+      document.getElementById('mobileScoreStrip').textContent = summaryText;
 
       document.getElementById('statsBody').innerHTML = Object.entries(map)
         .sort(([a], [b]) => comparePlayerIds(a, b))
@@ -1420,6 +1691,8 @@
       const showGameCol = document.getElementById('filterGame').value === 'ALL' && getUniqueGames().length > 1;
       document.getElementById('logGameCol').style.display = showGameCol ? '' : 'none';
       const filtered = getFilteredEvents().slice().sort(compareEventsAsc);
+      document.getElementById('logCountBadge').textContent = `${filtered.length} clips`;
+      document.getElementById('tabClipsBtn').textContent = `🎬 Clips (${filtered.length})`;
 
       document.getElementById('logBody').innerHTML = filtered.map(ev => {
         const ytLink = buildEventYouTubeLink(ev);
@@ -1440,6 +1713,28 @@
           <td>${ytLink ? `<a class="link-btn" href="${escapeHtml(ytLink)}" target="_blank" rel="noopener">▶ YT</a>` : '<span style="color:var(--muted);">—</span>'}</td>
         </tr>`;
       }).join('');
+
+      document.getElementById('mobileClipList').innerHTML = filtered.length ? filtered.map(ev => {
+        const ytLink = buildEventYouTubeLink(ev);
+        return `<div class="clip-card">
+          <div class="clip-card-top">
+            <div class="clip-card-meta">
+              <span class="pill-tag ${ev.team === 'Us' ? 'tag-us' : 'tag-opp'}">${escapeHtml(ev.team)}</span>
+              <strong>${escapeHtml(ev.period)} · ${formatTime(ev.time)}</strong>
+              ${showGameCol ? `<span style="color:var(--muted);">${escapeHtml(ev.gameKey)}</span>` : ''}
+            </div>
+            ${ytLink ? `<button class="clip-watch-btn" data-event-idx="${ev._idx}">▶ Watch</button>` : ''}
+          </div>
+          <div class="clip-card-meta">
+            <strong>${escapeHtml(formatPlayer(ev.player))}</strong>
+            <span>— ${escapeHtml(ev.type)}: ${escapeHtml(ev.detail)}</span>
+            ${ev.strength === 'PP' ? '<span class="pill-tag tag-pp">PP</span>' : ev.strength === 'PK' ? '<span class="pill-tag tag-pk">PK</span>' : ''}
+            ${ev.scoringChance ? '<span class="pill-tag tag-sc">★ SC</span>' : ''}
+          </div>
+          ${ev.note ? `<div style="font-size:12px; color:var(--muted);">${escapeHtml(ev.note)}</div>` : ''}
+          ${ev.onIce && ev.onIce.length ? `<div style="font-size:11px; color:var(--muted);">On ice: ${escapeHtml(ev.onIce.join(' '))}</div>` : ''}
+        </div>`;
+      }).join('') : '<div style="text-align:center; color:var(--muted); padding:20px;">No clips match the current filter.</div>';
     }
 
     function downloadRinkPNG() {
