@@ -436,6 +436,63 @@
       background: #172033;
     }
 
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      gap: 8px;
+    }
+
+    .kpi-tile {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+    }
+
+    .kpi-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .period-table-wrap {
+      margin-top: 10px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .period-table-wrap table th,
+    .period-table-wrap table td {
+      text-align: center;
+      padding: 5px 8px;
+    }
+
+    .period-table-wrap table th:first-child,
+    .period-table-wrap table td:first-child {
+      text-align: left;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
     /* Mobile-only UI (hidden on desktop) */
     .mobile-only {
       display: none;
@@ -610,6 +667,7 @@
       }
 
       /* Mobile tab visibility */
+      body[data-mobile-tab="map"] #teamSummaryCard,
       body[data-mobile-tab="map"] #statsCard,
       body[data-mobile-tab="map"] #logCard {
         display: none;
@@ -620,9 +678,14 @@
         display: none;
       }
 
+      body[data-mobile-tab="clips"] #teamSummaryCard,
       body[data-mobile-tab="clips"] #mapCard,
       body[data-mobile-tab="clips"] #statsCard {
         display: none;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
       }
 
       #logTableWrap {
@@ -741,6 +804,16 @@
         </div>
         <div class="time-badge" id="timeDisplay">00:00</div>
       </div>
+    </div>
+
+    <!-- TEAM SUMMARY KPIS & PERIOD BREAKDOWN -->
+    <div class="card" id="teamSummaryCard">
+      <div class="card-title">
+        <span id="teamSummaryTitle">Team Game Summary</span>
+        <span id="teamSummarySub" style="font-size:11px; color:var(--muted);"></span>
+      </div>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="period-table-wrap" id="periodBreakdownWrap"></div>
     </div>
 
     <!-- MAIN DASHBOARD: 2D Shot Map + Player Stats Summary side-by-side -->
@@ -1593,6 +1666,13 @@
       return m ? parseInt(m[0], 10) : 0;
     }
 
+    function parsePenaltyOpportunities(detail) {
+      const mins = parsePenaltyMinutes(detail);
+      if (mins === 4) return 2; // Double minor = 2 PP/PK opportunities
+      if (mins === 2 || mins === 5) return 1;
+      return 0; // 10 min misconduct does not create a man advantage
+    }
+
     function renderStats() {
       const scoped = getGameScopedEvents();
       const map = {};
@@ -1603,17 +1683,37 @@
       };
       state.roster.forEach(ensure);
 
-      let usSog = 0, oppSog = 0, usSC = 0, oppSC = 0, usGoals = 0, oppGoals = 0;
+      let usSog = 0, oppSog = 0, usAtt = 0, oppAtt = 0, usSC = 0, oppSC = 0;
+      let usGoals = 0, oppGoals = 0, usPPG = 0, usPKG = 0, oppPPG = 0;
+      let usFow = 0, usFol = 0, usGA = 0, usTK = 0;
+      let usPim = 0, oppPim = 0, ppOpps = 0, pkOpps = 0;
+
+      const perStats = {
+        P1: { usG: 0, oppG: 0, usSog: 0, oppSog: 0, usSC: 0, oppSC: 0 },
+        P2: { usG: 0, oppG: 0, usSog: 0, oppSog: 0, usSC: 0, oppSC: 0 },
+        P3: { usG: 0, oppG: 0, usSog: 0, oppSog: 0, usSC: 0, oppSC: 0 },
+        OT: { usG: 0, oppG: 0, usSog: 0, oppSog: 0, usSC: 0, oppSC: 0 }
+      };
+      let hasOT = false;
 
       scoped.forEach(ev => {
+        const ps = perStats[ev.period] || null;
+        if (ev.period === 'OT') hasOT = true;
+
         if (ev.type === 'Shot') {
           const isGoal = ev.detail === 'Goal';
           const isSave = ev.detail === 'Goalie Save' || ev.detail === 'SOG';
           const isSog = isGoal || isSave;
           if (ev.team === 'Us') {
-            if (isGoal) usGoals++;
-            if (isSog) usSog++;
-            if (ev.scoringChance) usSC++;
+            usAtt++;
+            if (isGoal) {
+              usGoals++;
+              if (ev.strength === 'PP') usPPG++;
+              else if (ev.strength === 'PK') usPKG++;
+              if (ps) ps.usG++;
+            }
+            if (isSog) { usSog++; if (ps) ps.usSog++; }
+            if (ev.scoringChance) { usSC++; if (ps) ps.usSC++; }
             const row = ensure(ev.player);
             if (row) {
               if (isGoal) {
@@ -1627,29 +1727,54 @@
               if (ev.scoringChance) row.sc++;
             }
           } else {
-            if (isGoal) oppGoals++;
-            if (isSog) oppSog++;
-            if (ev.scoringChance) oppSC++;
+            oppAtt++;
+            if (isGoal) {
+              oppGoals++;
+              if (ev.strength === 'PP') oppPPG++;
+              if (ps) ps.oppG++;
+            }
+            if (isSog) { oppSog++; if (ps) ps.oppSog++; }
+            if (ev.scoringChance) { oppSC++; if (ps) ps.oppSC++; }
           }
         }
         if (ev.type === 'Goal') {
-          if (ev.team === 'Us') usGoals++;
-          else oppGoals++;
+          if (ev.team === 'Us') {
+            usGoals++;
+            if (ev.strength === 'PP') usPPG++;
+            else if (ev.strength === 'PK') usPKG++;
+            if (ps) ps.usG++;
+          } else {
+            oppGoals++;
+            if (ev.strength === 'PP') oppPPG++;
+            if (ps) ps.oppG++;
+          }
         }
         if (ev.type === 'Faceoff' && ev.team === 'Us') {
+          if (ev.detail === 'Win') usFow++; else usFol++;
           const row = ensure(ev.player);
           if (row) ev.detail === 'Win' ? row.fow++ : row.fol++;
         }
         if (ev.type === 'Turnover' && ev.team === 'Us') {
+          if (ev.detail === 'Giveaway') usGA++;
+          else if (ev.detail === 'Takeaway') usTK++;
           const row = ensure(ev.player);
           if (row) {
             if (ev.detail === 'Giveaway') row.ga++;
             else if (ev.detail === 'Takeaway') row.tk++;
           }
         }
-        if (ev.type === 'Penalty' && ev.team === 'Us') {
-          const row = ensure(ev.player);
-          if (row) row.pim += parsePenaltyMinutes(ev.detail);
+        if (ev.type === 'Penalty') {
+          const mins = parsePenaltyMinutes(ev.detail);
+          const opps = parsePenaltyOpportunities(ev.detail);
+          if (ev.team === 'Us') {
+            usPim += mins;
+            pkOpps += opps;
+            const row = ensure(ev.player);
+            if (row) row.pim += mins;
+          } else {
+            oppPim += mins;
+            ppOpps += opps;
+          }
         }
         if ((ev.detail === 'Goal' || ev.type === 'Goal') && ev.onIce && ev.onIce.length) {
           const delta = ev.team === 'Us' ? 1 : -1;
@@ -1660,6 +1785,104 @@
       const summaryText = `Score: Us ${usGoals} - Opp ${oppGoals} | SOG: ${usSog}-${oppSog} | SC: ${usSC}-${oppSC}`;
       document.getElementById('teamTotals').textContent = summaryText;
       document.getElementById('mobileScoreStrip').textContent = summaryText;
+
+      // Render Team Summary KPI tiles
+      const saves = Math.max(0, oppSog - oppGoals);
+      const svPct = oppSog ? ((saves / oppSog) * 100).toFixed(1) + '%' : '—';
+      const foTotal = usFow + usFol;
+      const foPct = foTotal ? Math.round((usFow / foTotal) * 100) + '%' : '—';
+
+      const ppVal = ppOpps
+        ? `${usPPG}/${ppOpps} (${Math.round((usPPG / ppOpps) * 100)}%)`
+        : `${usPPG} PPG`;
+      const ppSub = ppOpps ? 'PP Goals / Opportunities' : 'Log opp penalties for PP%';
+
+      const pkKilled = Math.max(0, pkOpps - oppPPG);
+      const pkVal = pkOpps
+        ? `${pkKilled}/${pkOpps} (${Math.round((pkKilled / pkOpps) * 100)}%)`
+        : `${oppPPG} PPGA`;
+      const pkSub = pkOpps ? `PK Defended (${oppPPG} GA)` : 'Log our penalties for PK%';
+
+      const gf = document.getElementById('filterGame').value;
+      const gamesCount = getUniqueGames().length;
+      document.getElementById('teamSummaryTitle').textContent =
+        gf === 'ALL' && gamesCount > 1 ? `Season Team Summary (${gamesCount} games)` : 'Team Game Summary';
+      document.getElementById('teamSummarySub').textContent =
+        usPKG ? `Shorthanded Goals (PKG): ${usPKG}` : '';
+
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="kpi-tile">
+          <span class="kpi-label">Score</span>
+          <span class="kpi-val" style="color:${usGoals > oppGoals ? 'var(--green)' : usGoals < oppGoals ? 'var(--red)' : 'var(--text)'};">${usGoals} – ${oppGoals}</span>
+          <span class="kpi-sub">Us – Opp${usPPG || usPKG ? ` · ${usPPG} PP, ${usPKG} PK` : ''}</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Shots on Goal</span>
+          <span class="kpi-val">${usSog} – ${oppSog}</span>
+          <span class="kpi-sub">Attempts: ${usAtt} – ${oppAtt}</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Scoring Chances</span>
+          <span class="kpi-val" style="color:var(--amber);">${usSC} – ${oppSC}</span>
+          <span class="kpi-sub">Us – Opp</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Goalie SV%</span>
+          <span class="kpi-val" style="color:var(--accent);">${svPct}</span>
+          <span class="kpi-sub">${saves} / ${oppSog} saves</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Power Play (PP)</span>
+          <span class="kpi-val" style="color:#d8b4fe;">${ppVal}</span>
+          <span class="kpi-sub">${ppSub}</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Penalty Kill (PK)</span>
+          <span class="kpi-val" style="color:#f9a8d4;">${pkVal}</span>
+          <span class="kpi-sub">${pkSub}</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Faceoffs</span>
+          <span class="kpi-val">${foPct}</span>
+          <span class="kpi-sub">${usFow} W – ${usFol} L</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Turnovers / PIM</span>
+          <span class="kpi-val">${usGA} GA · ${usTK} TK</span>
+          <span class="kpi-sub">PIM: Us ${usPim} – ${oppPim} Opp</span>
+        </div>
+      `;
+
+      // Render Period Breakdown mini-table
+      const periods = hasOT ? ['P1', 'P2', 'P3', 'OT'] : ['P1', 'P2', 'P3'];
+      document.getElementById('periodBreakdownWrap').innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>By Period (Us – Opp)</th>
+              ${periods.map(p => `<th>${p}</th>`).join('')}
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Goals</td>
+              ${periods.map(p => `<td><strong>${perStats[p].usG} – ${perStats[p].oppG}</strong></td>`).join('')}
+              <td><strong>${usGoals} – ${oppGoals}</strong></td>
+            </tr>
+            <tr>
+              <td>SOG</td>
+              ${periods.map(p => `<td>${perStats[p].usSog} – ${perStats[p].oppSog}</td>`).join('')}
+              <td><strong>${usSog} – ${oppSog}</strong></td>
+            </tr>
+            <tr>
+              <td>Scoring Chances</td>
+              ${periods.map(p => `<td>${perStats[p].usSC} – ${perStats[p].oppSC}</td>`).join('')}
+              <td><strong>${usSC} – ${oppSC}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      `;
 
       document.getElementById('statsBody').innerHTML = Object.entries(map)
         .sort(([a], [b]) => comparePlayerIds(a, b))
