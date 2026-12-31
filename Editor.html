@@ -1128,8 +1128,9 @@
       gameDate: todayISO(),
       gameTitle: 'vs Opponent',
       ytUrl: '',
+      period: 'P1',
+      lastTime: 0,
       roster: [...DEFAULT_ROSTER],
-      playerNames: { ...DEFAULT_PLAYER_NAMES },
       playerNames: { ...DEFAULT_PLAYER_NAMES },
       events: []
     };
@@ -1181,6 +1182,8 @@
               gameDate: parsed.gameDate || todayISO(),
               gameTitle: parsed.gameTitle || 'vs Opponent',
               ytUrl: parsed.ytUrl || '',
+              period: parsed.period || 'P1',
+              lastTime: Number(parsed.lastTime) || 0,
               roster: Array.isArray(parsed.roster) && parsed.roster.length ? parsed.roster : state.roster,
               playerNames: { ...DEFAULT_PLAYER_NAMES, ...(parsed.playerNames || {}) },
               events: Array.isArray(parsed.events) ? parsed.events.map(normalizeEvent) : []
@@ -1191,10 +1194,12 @@
       document.getElementById('gameDate').value = state.gameDate;
       document.getElementById('gameTitle').value = state.gameTitle;
       document.getElementById('ytUrlInput').value = state.ytUrl;
+      document.getElementById('periodSelect').value = state.period || 'P1';
       if (state.roster.length) lastSelectedPlayer = state.roster[0];
 
       document.getElementById('gameDate').addEventListener('change', e => { state.gameDate = e.target.value; persist(); });
       document.getElementById('gameTitle').addEventListener('input', e => { state.gameTitle = e.target.value; persist(); });
+      document.getElementById('periodSelect').addEventListener('change', e => { state.period = e.target.value; persist(); });
 
       // Event delegation (safe for names containing quotes/apostrophes)
       document.getElementById('rosterModalBar').addEventListener('click', e => {
@@ -1348,7 +1353,7 @@
       renderLog();
     }
 
-    function loadYouTubePlayer() {
+    function loadYouTubePlayer(startSec = null) {
       updateYoutubeUrl();
       const id = extractYouTubeId(state.ytUrl);
       if (!id) {
@@ -1369,12 +1374,13 @@
         showToast('YouTube requires http://localhost or https:// (Error 153 on file://)', true);
         return;
       }
+      const resumeAt = startSec !== null ? Math.max(0, Math.floor(startSec)) : Math.max(0, Math.floor(state.lastTime || 0));
       pauseCurrentVideo();
       document.getElementById('videoPlaceholder').style.display = 'none';
       document.getElementById('ytPlayerContainer').style.display = 'block';
       toggleSourceBar(true);
       if (!window.YT || !window.YT.Player) {
-        window.onYouTubeIframeAPIReady = () => createYT(id);
+        window.onYouTubeIframeAPIReady = () => createYT(id, resumeAt);
         if (!document.getElementById('ytIframeApiScript')) {
           const tag = document.createElement('script');
           tag.id = 'ytIframeApiScript';
@@ -1382,16 +1388,18 @@
           document.head.appendChild(tag);
         }
       } else if (ytPlayer && ytReady) {
-        ytPlayer.loadVideoById(id);
+        if (resumeAt > 0) ytPlayer.cueVideoById({ videoId: id, startSeconds: resumeAt });
+        else ytPlayer.loadVideoById(id);
         ytPlayer.setPlaybackRate(speeds[speedIdx]);
       } else {
-        createYT(id);
+        createYT(id, resumeAt);
       }
     }
 
-    function createYT(id) {
+    function createYT(id, startSec = 0) {
       document.getElementById('ytPlayerContainer').innerHTML = '<div id="ytInner"></div>';
       const playerVars = { rel: 0 };
+      if (startSec > 0) playerVars.start = startSec;
       if (window.location.protocol.startsWith('http')) {
         playerVars.origin = window.location.origin;
       }
@@ -1408,6 +1416,7 @@
               if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
             } catch (err) { }
             ytPlayer.setPlaybackRate(speeds[speedIdx]);
+            if (startSec > 0) e.target.seekTo(startSec, true);
           },
           onError: (e) => {
             const code = e && e.data;
@@ -1482,7 +1491,9 @@
     }
 
     function updateClock() {
-      document.getElementById('timeDisplay').textContent = formatTime(getCurrentTime());
+      const t = getCurrentTime();
+      if (t > 0) state.lastTime = Math.floor(t);
+      document.getElementById('timeDisplay').textContent = formatTime(t || state.lastTime || 0);
     }
 
     // --- Roster Management ---
@@ -2297,6 +2308,10 @@
     }
 
     function saveJSON() {
+      state.period = document.getElementById('periodSelect').value;
+      const t = Math.floor(getCurrentTime());
+      if (t > 0) state.lastTime = t;
+      persist();
       downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), `${safeFileBase()}.json`);
     }
 
@@ -2313,6 +2328,8 @@
             gameDate: parsed.gameDate || todayISO(),
             gameTitle: parsed.gameTitle || 'vs Opponent',
             ytUrl: parsed.ytUrl || '',
+            period: parsed.period || 'P1',
+            lastTime: Number(parsed.lastTime) || 0,
             roster: Array.isArray(parsed.roster) && parsed.roster.length ? parsed.roster : state.roster,
             playerNames: { ...DEFAULT_PLAYER_NAMES, ...(parsed.playerNames || {}) },
             events: parsed.events.map(normalizeEvent)
@@ -2321,9 +2338,15 @@
           document.getElementById('gameDate').value = state.gameDate;
           document.getElementById('gameTitle').value = state.gameTitle;
           document.getElementById('ytUrlInput').value = state.ytUrl;
+          document.getElementById('periodSelect').value = state.period;
           persist();
           renderAll();
-          showToast('Game loaded!');
+          if (state.ytUrl && window.location.protocol.startsWith('http')) {
+            loadYouTubePlayer(state.lastTime);
+          }
+          showToast(state.lastTime > 0
+            ? `Game loaded! Resumed at ${state.period} · ${formatTime(state.lastTime)}`
+            : 'Game loaded!');
         } catch {
           showToast('Invalid JSON file.', true);
         }
@@ -2337,7 +2360,10 @@
       pushUndo();
       state.events = [];
       state.gameDate = todayISO();
+      state.period = 'P1';
+      state.lastTime = 0;
       document.getElementById('gameDate').value = state.gameDate;
+      document.getElementById('periodSelect').value = 'P1';
       persist();
       renderAll();
     }
