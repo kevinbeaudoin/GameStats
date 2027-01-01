@@ -11,7 +11,7 @@ description: >-
 
 # Tag Hockey Game from Audio (`tag-game-audio`)
 
-Generate a first-pass `Editor.html`-compatible `.json` event file by listening directly to 5-minute audio chunks of a hockey game (French parent commentary + whistles + crowd reactions).
+Generate a first-pass `Editor.html`-compatible `.json` event file by listening directly to 3-minute audio chunks of a hockey game (French parent commentary + whistles + crowd reactions).
 
 ## Prerequisites
 
@@ -37,8 +37,8 @@ yt-dlp -f "bestaudio[protocol*=m3u8]/bestaudio[ext=m4a]/bestaudio" -x --audio-fo
 ```
 *(On macOS if `yt-dlp` is not on default PATH, use `/opt/homebrew/bin/yt-dlp` with `--ffmpeg-location /opt/homebrew/bin`.)*
 
-### 3. Slice into 5-Minute Overlapping Chunks & Load Roster
-Run [prepare_audio.py](./scripts/prepare_audio.py) (runs offline):
+### 3. Slice into 3-Minute Overlapping Chunks & Load Roster
+Run [prepare_audio.py](./scripts/prepare_audio.py) (runs offline; decodes to PCM WAV once for sample-accurate slicing without VBR MP3 seek drift):
 ```bash
 python3 .agents/skills/tag-game-audio/scripts/prepare_audio.py \
   --audio "tmp_audio/<video_id>/game.mp3" \
@@ -83,7 +83,8 @@ If a chunk is pure warmup or intermission with no game play, return `{"period_cu
 - **Line Structure (4D / 6F):** Our team has **2 defense duos** and **2 offense trios** that rarely change mid-game and usually change together. Track announced line changes (`lines_announced`) to:
   - Fill `onIce` (up to 5 skaters) on goals (`type: "Shot"` with `detail: "Goal"`, or `type: "Goal"`).
   - Infer the likely center on faceoffs if the center isn't named explicitly (the same 2–3 centers take all faceoffs for their trios).
-- **Faceoffs:** Listen carefully for **whistles + stoppages + faceoff drops**. Log `Faceoff` (`Win` / `Loss` from Us perspective). If a whistle/faceoff occurs and the winner or taker isn't stated, still log it with `player: "Team"` and explain in `note`.
+- **Timestamp Accuracy:** Timestamp the **onset** of the play/whistle/crowd reaction rather than the end of the commentator's sentence (commentary lags play by 1–2s).
+- **Faceoffs:** Listen carefully for **whistles + stoppages + faceoff drops**, including **every period-opening faceoff** (always log it in `events` as well as `period_cues`, even if commentators are talking over the drop). Log `Faceoff` (`Win` / `Loss` from Us perspective). Do not assign the faceoff to a winger or defenseman just because they are the first player named touching the puck after the drop — attribute it to the trio's center (or `player: "Team"` if unsure) and explain in `note`.
 - **Shots & Scoring Chances:** Log all shots (`Goal`, `Goalie Save`, `Blocked (Def)`, `Missed`). Set `scoringChance: true` whenever **crowd gasps/cheers or commentator urgency/excitement** (*"Oh! Bel arrêt!"*, *"Devant le but!"*, *"2 contre 1!"*, *"Quelle chance!"*, breakaway/rebound) signals a dangerous chance. Track `strength` (`EV`, `PP`, `PK`) when penalties/power plays are mentioned.
 - **Impactful Turnovers Only:** Do **not** tag routine loose-puck pickups or normal passes. Tag `Giveaway` when a player loses the puck triggering a commentator/crowd reaction, makes a bad pass under pressure, or falls on the ice creating an odd-man rush (2-on-1 / 3-on-1). Tag `Takeaway` for clean steals/interceptions that break up a rush or launch a counter-attack.
 - **Unattributed Key Moments:** If a loud crowd reaction, gasp, or big play happens without a player named, still log it (`player: "Team"` for Us or `"Opp"` for Opponent) with the audio cue in `note` so the user can inspect it in `Editor.html`.

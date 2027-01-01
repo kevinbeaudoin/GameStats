@@ -115,34 +115,86 @@
       background: #166534;
     }
 
-    .sheet-bar {
+    /* Advanced Options Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-section:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .modal-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+    }
+
+    .modal-row {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
       align-items: center;
-      padding: 7px 16px;
-      background: #162033;
-      border-bottom: 1px solid var(--border);
     }
 
-    .sheet-bar input[type="text"] {
+    .modal-row input[type="text"] {
       flex: 1;
       min-width: 200px;
-    }
-
-    .video-controls-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      padding: 7px 16px;
-      background: #111b2e;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .video-controls-bar input[type="text"] {
-      flex: 1;
-      min-width: 180px;
     }
 
     .page-shell {
@@ -162,16 +214,66 @@
       display: block;
     }
 
-    .dashboard-grid {
+    .desktop-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .desktop-tabs button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .desktop-tabs button:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .desktop-tabs button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    .media-grid {
       display: grid;
-      grid-template-columns: 350px 1fr;
+      grid-template-columns: 1fr;
       gap: 12px;
       align-items: start;
     }
 
-    @media (max-width: 1050px) {
-      .dashboard-grid {
-        grid-template-columns: 1fr;
+    .media-grid:has(.video-card.visible) {
+      grid-template-columns: 350px 1fr;
+    }
+
+    #statsCard .table-wrap {
+      max-height: none;
+    }
+
+    @media (min-width: 721px) {
+      body[data-desktop-tab="clips"] #teamSummaryCard,
+      body[data-desktop-tab="clips"] #statsCard {
+        display: none;
+      }
+
+      body[data-desktop-tab="stats"] .media-grid,
+      body[data-desktop-tab="stats"] #logCard {
+        display: none;
+      }
+    }
+
+    @media (max-width: 960px) and (min-width: 721px) {
+      .media-grid:has(.video-card.visible) {
+        grid-template-columns: 310px 1fr;
       }
     }
 
@@ -629,42 +731,29 @@
       }
 
       .header-main {
-        width: 100%;
         display: flex;
         align-items: center;
         gap: 6px;
-      }
-
-      #filterGame {
-        flex: 1;
-        min-width: 0 !important;
       }
 
       #gameMetaBadge {
         display: none;
       }
 
-      .mobile-only {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-      }
-
-      .toolbar,
-      .sheet-bar,
-      .video-controls-bar {
+      .hide-mobile {
         display: none;
       }
 
-      body.mobile-options-open .toolbar,
-      body.mobile-options-open .sheet-bar,
-      body.mobile-options-open .video-controls-bar {
-        display: flex;
+      .desktop-tabs {
+        display: none;
       }
 
-      body.mobile-options-open .toolbar {
-        width: 100%;
-        padding-top: 4px;
+      .media-grid {
+        display: contents;
+      }
+
+      #videoCard {
+        order: -1;
       }
 
       .mobile-score-strip {
@@ -686,8 +775,9 @@
         display: none;
       }
 
-      .global-filter-bar #filterPlayer {
-        grid-column: span 2;
+      .global-filter-bar select {
+        min-width: 0 !important;
+        width: 100%;
       }
 
       input,
@@ -747,54 +837,79 @@
   </style>
 </head>
 
-<body data-mobile-tab="map">
+<body data-mobile-tab="map" data-desktop-tab="clips">
 
   <header>
     <div class="header-main" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
       <h1>🏒 Viewer</h1>
-      <select id="filterGame" onchange="onGameSelectionChange()" style="min-width:190px; font-weight:600;">
-        <option value="ALL">All Games (Season)</option>
-      </select>
       <span class="game-meta" id="gameMetaBadge">No game loaded</span>
-      <button id="mobileOptionsBtn" class="mobile-only" onclick="toggleMobileOptions()"
-        title="Sheet, YouTube &amp; File options" style="padding:7px 10px;">⚙</button>
     </div>
+    <nav class="desktop-tabs" aria-label="Desktop viewer sections">
+      <button id="desktopTabClipsBtn" class="active" onclick="setDesktopTab('clips')">🗺 Map &amp; Clips</button>
+      <button id="desktopTabStatsBtn" onclick="setDesktopTab('stats')">📊 Stats</button>
+    </nav>
     <div class="toolbar">
-      <button class="primary" onclick="document.getElementById('dataFileInput').click()">📂 Open JSON / CSV</button>
-      <input id="dataFileInput" type="file" accept=".json,.csv" style="display:none"
-        onchange="loadDataFile(event)" />
-      <button onclick="loadFromLocalEditor()" title="Load the latest game auto-saved in Editor.html on this browser">🔄
-        Latest Editor</button>
-      <button onclick="downloadRinkPNG()">🖼 Save Shot Map</button>
+      <button id="advancedOptionsBtn" onclick="openAdvancedModal()"
+        title="Data source, YouTube &amp; export options">⚙ <span class="hide-mobile">Advanced </span>Options</button>
     </div>
   </header>
 
-  <!-- Live Google Sheet Bar (supports multi-game season spreadsheets) -->
-  <div class="sheet-bar">
-    <span style="font-weight:700; color:var(--accent); font-size:12px;">📊 Google Sheet:</span>
-    <input id="sheetUrlInput" type="text"
-      placeholder="Paste shared Google Sheet URL (Anyone with link → Viewer) to load all games live..."
-      onkeydown="if(event.key==='Enter') loadFromGoogleSheet()" />
-    <button class="success" onclick="loadFromGoogleSheet()">⬇ Load Sheet</button>
-    <button onclick="loadFromGoogleSheet()" title="Refresh latest games from Google Sheet">↻ Refresh</button>
-  </div>
+  <!-- Advanced Options Modal -->
+  <div class="modal-backdrop" id="advancedModal" role="dialog" aria-modal="true" aria-labelledby="advancedModalTitle"
+    onclick="if(event.target===this) closeAdvancedModal()">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="advancedModalTitle">⚙ Advanced Options</h2>
+        <button onclick="closeAdvancedModal()" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-section">
+          <div class="modal-section-title">📊 Google Sheet (Live Season Data)</div>
+          <div class="modal-row">
+            <input id="sheetUrlInput" type="text"
+              placeholder="Paste shared Google Sheet URL (Anyone with link → Viewer)..."
+              onkeydown="if(event.key==='Enter') loadFromGoogleSheet()" />
+          </div>
+          <div class="modal-row">
+            <button class="success" onclick="loadFromGoogleSheet()">⬇ Load Sheet</button>
+            <button onclick="loadFromGoogleSheet()" title="Refresh latest games from Google Sheet">↻ Refresh</button>
+          </div>
+        </div>
 
-  <!-- Compact YouTube / Clip Settings Bar -->
-  <div class="video-controls-bar">
-    <span style="font-weight:700; color:var(--muted); font-size:12px;">▶ YouTube:</span>
-    <input id="ytUrlInput" type="text" placeholder="YouTube URL (auto-filled per game or paste here)"
-      oninput="updateYoutubeUrl()" />
-    <button onclick="loadYouTubePlayer()" id="playYtBtn">▶ Play Inline</button>
-    <button onclick="openYouTubeExternal()" title="Open YouTube video in a new browser tab">↗ Open YT</button>
-    <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px; cursor:pointer;"
-      title="Always open clips in a new YouTube tab instead of the embedded player (Tip: Ctrl/Cmd+Click any clip to open externally)">
-      <input type="checkbox" id="externalTabChk" onchange="syncVideoPlayerVisibility()" /> Clips in new tab
-    </label>
-    <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px;"
-      title="Seconds subtracted when jumping to a timestamp or opening a YouTube link">
-      Lead-in:
-      <input id="leadInSec" type="number" value="5" min="0" max="15" style="width:46px;" oninput="renderAll()" />s
-    </label>
+        <div class="modal-section">
+          <div class="modal-section-title">📂 Local Files &amp; Export</div>
+          <div class="modal-row">
+            <button class="primary" onclick="document.getElementById('dataFileInput').click()">📂 Open JSON / CSV</button>
+            <input id="dataFileInput" type="file" accept=".json,.csv" style="display:none"
+              onchange="loadDataFile(event)" />
+            <button onclick="loadFromLocalEditor(); closeAdvancedModal();"
+              title="Load the latest game auto-saved in Editor.html on this browser">🔄 Latest Editor</button>
+            <button onclick="downloadRinkPNG(); closeAdvancedModal();">🖼 Save Shot Map</button>
+          </div>
+        </div>
+
+        <div class="modal-section">
+          <div class="modal-section-title">▶ YouTube &amp; Clip Playback</div>
+          <div class="modal-row">
+            <input id="ytUrlInput" type="text" placeholder="YouTube URL (auto-filled per game or paste here)"
+              oninput="updateYoutubeUrl()" />
+          </div>
+          <div class="modal-row">
+            <button onclick="loadYouTubePlayer(); closeAdvancedModal();" id="playYtBtn">▶ Play Inline</button>
+            <button onclick="openYouTubeExternal()" title="Open YouTube video in a new browser tab">↗ Open YT</button>
+            <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px; cursor:pointer;"
+              title="Always open clips in a new YouTube tab instead of the embedded player (Tip: Ctrl/Cmd+Click any clip to open externally)">
+              <input type="checkbox" id="externalTabChk" onchange="syncVideoPlayerVisibility()" /> Clips in new tab
+            </label>
+            <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px;"
+              title="Seconds subtracted when jumping to a timestamp or opening a YouTube link">
+              Lead-in:
+              <input id="leadInSec" type="number" value="5" min="0" max="15" style="width:52px;" oninput="renderAll()" />s
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Mobile Score Strip & Tab Navigation -->
@@ -806,11 +921,14 @@
     <button id="tabClipsBtn" onclick="setMobileTab('clips')">🎬 Clips</button>
   </nav>
 
-  <!-- Shared Filter Bar (controls Shot Map & Event Log together on Desktop & Mobile) -->
+  <!-- Shared Filter Bar (controls Game, Player/Team, Event & Period together on Desktop & Mobile) -->
   <div class="global-filter-bar">
     <label>Filter:</label>
-    <select id="filterPlayer" onchange="renderAll()">
-      <option value="ALL">All Players</option>
+    <select id="filterGame" onchange="onGameSelectionChange()" style="min-width:190px; font-weight:600;">
+      <option value="ALL">All Games (Season)</option>
+    </select>
+    <select id="filterPlayer" onchange="onPlayerFilterChange()">
+      <option value="ALL">All Players &amp; Opponent</option>
     </select>
     <select id="filterEvent" onchange="renderAll()">
       <option value="ALL">All Events</option>
@@ -831,45 +949,8 @@
   </div>
 
   <div class="page-shell">
-    <!-- Collapsible Inline Video Player (hidden automatically when Clips in new tab is active) -->
-    <div class="card video-card" id="videoCard">
-      <div class="video-wrap">
-        <div class="video-placeholder" id="videoPlaceholder">
-          <strong>Inline YouTube Player</strong><br />
-          Click <strong>▶ Play Inline</strong> above.
-        </div>
-        <div id="ytPlayerContainer" style="display:none; width:100%; height:100%;"></div>
-      </div>
-
-      <div class="transport">
-        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <button onclick="seekRelative(-5)">⏪ -5s</button>
-          <button class="hide-xs" onclick="seekRelative(-2)">◀ -2s</button>
-          <button onclick="togglePlay()">⏯ <span class="hide-xs">Play/Pause</span> <span class="kbd">Space</span></button>
-          <button class="hide-xs" onclick="seekRelative(2)">+2s ▶</button>
-          <button onclick="seekRelative(5)">+5s ⏩</button>
-          <button onclick="cycleSpeed()" id="speedBtn">1.0x</button>
-        </div>
-        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <div class="time-badge" id="timeDisplay">00:00</div>
-          <button onclick="openYouTubeExternal(getCurrentTime())" title="Open current video timestamp in YouTube">↗ <span class="hide-xs">External</span></button>
-          <button onclick="hideVideoPlayer()" title="Pause and hide embedded video player">✕ <span class="hide-xs">Hide</span></button>
-        </div>
-      </div>
-    </div>
-
-    <!-- TEAM SUMMARY KPIS & PERIOD BREAKDOWN -->
-    <div class="card" id="teamSummaryCard">
-      <div class="card-title">
-        <span id="teamSummaryTitle">Team Game Summary</span>
-        <span id="teamSummarySub" style="font-size:11px; color:var(--muted);"></span>
-      </div>
-      <div class="kpi-grid" id="kpiGrid"></div>
-      <div class="period-table-wrap" id="periodBreakdownWrap"></div>
-    </div>
-
-    <!-- MAIN DASHBOARD: 2D Shot Map + Player Stats Summary side-by-side -->
-    <div class="dashboard-grid">
+    <!-- Map & Video side-by-side on Desktop (on Mobile, video stays sticky at top) -->
+    <div class="media-grid">
       <div class="card" id="mapCard">
         <div class="card-title">
           <span>2D Shot Map <span style="font-weight:400; color:var(--muted);">(click dot to watch)</span></span>
@@ -911,35 +992,30 @@
         </div>
       </div>
 
-      <div class="card" id="statsCard">
-        <div class="card-title">
-          <span id="statsTitle">Player Stats Summary</span>
-          <span id="teamTotals" style="font-size:11px; color:var(--muted);"></span>
+      <!-- Inline Video Player (side-by-side with Shot Map on Desktop; sticky on Mobile when active) -->
+      <div class="card video-card" id="videoCard">
+        <div class="video-wrap">
+          <div class="video-placeholder" id="videoPlaceholder">
+            <strong>Inline YouTube Player</strong><br />
+            Click any shot dot or clip below to watch inline,<br />or use <strong>▶ Play Inline</strong> in <strong>⚙ Advanced Options</strong>.
+          </div>
+          <div id="ytPlayerContainer" style="display:none; width:100%; height:100%;"></div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th>G</th>
-                <th>A</th>
-                <th>PTS</th>
-                <th>PPG</th>
-                <th>PKG</th>
-                <th>SOG</th>
-                <th>SH%</th>
-                <th>Blk(D)</th>
-                <th>Miss</th>
-                <th>SC</th>
-                <th>FO W-L</th>
-                <th>GA</th>
-                <th>TK</th>
-                <th>PIM</th>
-                <th>+/-</th>
-              </tr>
-            </thead>
-            <tbody id="statsBody"></tbody>
-          </table>
+
+        <div class="transport">
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button onclick="seekRelative(-5)">⏪ -5s</button>
+            <button class="hide-xs" onclick="seekRelative(-2)">◀ -2s</button>
+            <button onclick="togglePlay()">⏯ <span class="hide-xs">Play/Pause</span> <span class="kbd">Space</span></button>
+            <button class="hide-xs" onclick="seekRelative(2)">+2s ▶</button>
+            <button onclick="seekRelative(5)">+5s ⏩</button>
+            <button onclick="cycleSpeed()" id="speedBtn">1.0x</button>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <div class="time-badge" id="timeDisplay">00:00</div>
+            <button onclick="openYouTubeExternal(getCurrentTime())" title="Open current video timestamp in YouTube">↗ <span class="hide-xs">External</span></button>
+            <button onclick="hideVideoPlayer()" title="Pause and hide embedded video player">✕ <span class="hide-xs">Hide</span></button>
+          </div>
         </div>
       </div>
     </div>
@@ -969,6 +1045,48 @@
         </table>
       </div>
       <div class="mobile-clip-list" id="mobileClipList"></div>
+    </div>
+
+    <!-- STATS TAB: TEAM SUMMARY KPIS & PLAYER STATS -->
+    <div class="card" id="teamSummaryCard">
+      <div class="card-title">
+        <span id="teamSummaryTitle">Team Game Summary</span>
+        <span id="teamSummarySub" style="font-size:11px; color:var(--muted);"></span>
+      </div>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="period-table-wrap" id="periodBreakdownWrap"></div>
+    </div>
+
+    <div class="card" id="statsCard">
+      <div class="card-title">
+        <span id="statsTitle">Player Stats Summary</span>
+        <span id="teamTotals" style="font-size:11px; color:var(--muted);"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th>G</th>
+              <th>A</th>
+              <th>PTS</th>
+              <th>PPG</th>
+              <th>PKG</th>
+              <th>SOG</th>
+              <th>SH%</th>
+              <th>Blk(D)</th>
+              <th>Miss</th>
+              <th>SC</th>
+              <th>FO W-L</th>
+              <th>GA</th>
+              <th>TK</th>
+              <th>PIM</th>
+              <th>+/-</th>
+            </tr>
+          </thead>
+          <tbody id="statsBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -1007,6 +1125,7 @@
     };
 
     let ytActive = false;
+    let videoDismissed = false;
     let ytPlayer = null;
     let ytReady = false;
     let pendingYtLoad = null;
@@ -1064,6 +1183,7 @@
         document.getElementById('playYtBtn').style.display = 'none';
       }
       syncVideoPlayerVisibility();
+      window.addEventListener('resize', syncVideoPlayerVisibility);
 
       // Auto-load sheet URL from ?sheet=..., DEFAULT_SHEET_CSV_URL, or saved localStorage
       const params = new URLSearchParams(window.location.search);
@@ -1212,6 +1332,7 @@
           const rosterSet = new Set([...Object.keys(sheetNames), ...loaded.roster]);
           loaded.roster = Array.from(rosterSet);
           applyLoadedState(loaded, `Loaded ${loaded.events.length} events across ${getUniqueGames(loaded.events).length} game(s)!`);
+          if (!silent) closeAdvancedModal();
           return;
         } catch (err) {
           showToast(err.message, true);
@@ -1234,6 +1355,7 @@
         }
         const loaded = parseCsvToState(text, 'Google Sheet');
         applyLoadedState(loaded, `Loaded ${loaded.events.length} events across ${getUniqueGames(loaded.events).length} game(s)!`);
+        if (!silent) closeAdvancedModal();
       } catch (err) {
         showToast('Could not load sheet. Share your Google Sheet as "Anyone with the link → Viewer" and paste the normal Sheet URL.', true);
       }
@@ -1396,6 +1518,7 @@
           try {
             const loaded = parseCsvToState(text, file.name.replace(/\.csv$/i, ''));
             applyLoadedState(loaded, `Loaded CSV (${loaded.events.length} events, ${getUniqueGames(loaded.events).length} game(s))`);
+            closeAdvancedModal();
           } catch {
             showToast('Could not parse CSV file.', true);
           }
@@ -1404,6 +1527,7 @@
             const parsed = JSON.parse(text);
             if (!parsed || !Array.isArray(parsed.events)) throw new Error('invalid');
             applyLoadedState(normalizeJsonToState(parsed), `Loaded ${parsed.gameTitle || file.name} (${parsed.events.length} events)`);
+            closeAdvancedModal();
           } catch {
             showToast('Invalid JSON file.', true);
           }
@@ -1472,13 +1596,15 @@
     function syncVideoPlayerVisibility() {
       const useExternal = document.getElementById('externalTabChk').checked;
       if (useExternal) pauseCurrentVideo();
-      const showInline = !useExternal && ytActive;
+      const isDesktop = window.innerWidth > 720;
+      const showInline = !useExternal && (ytActive || (isDesktop && !videoDismissed));
       document.getElementById('videoCard').classList.toggle('visible', showInline);
     }
 
     function hideVideoPlayer() {
       pauseCurrentVideo();
       ytActive = false;
+      videoDismissed = true;
       syncVideoPlayerVisibility();
     }
 
@@ -1522,7 +1648,7 @@
       updateYoutubeUrl();
       const id = overrideVideoId || extractYouTubeId(state.ytUrl);
       if (!id) {
-        showToast('No YouTube video attached to this game. Paste a YouTube URL above.', true);
+        showToast('No YouTube video attached to this game. Paste a YouTube URL in Advanced Options.', true);
         return false;
       }
       const url = sec === null
@@ -1548,6 +1674,8 @@
       document.getElementById('videoPlaceholder').style.display = 'none';
       document.getElementById('ytPlayerContainer').style.display = 'block';
       ytActive = true;
+      videoDismissed = false;
+      setDesktopTab('clips');
       syncVideoPlayerVisibility();
       pendingYtLoad = { videoId: id, startSeconds, autoplay };
 
@@ -1636,7 +1764,7 @@
       }
 
       if (!targetVideoId) {
-        showToast('No YouTube video attached to this game. Paste a YouTube URL above.', true);
+        showToast('No YouTube video attached to this game. Paste a YouTube URL in Advanced Options.', true);
         return;
       }
 
@@ -1705,9 +1833,18 @@
       return state.events.filter(ev => ev.gameKey === gf);
     }
 
-    function toggleMobileOptions() {
-      const open = document.body.classList.toggle('mobile-options-open');
-      document.getElementById('mobileOptionsBtn').classList.toggle('active', open);
+    function openAdvancedModal() {
+      document.getElementById('advancedModal').classList.add('open');
+    }
+
+    function closeAdvancedModal() {
+      document.getElementById('advancedModal').classList.remove('open');
+    }
+
+    function setDesktopTab(tab) {
+      document.body.setAttribute('data-desktop-tab', tab);
+      document.getElementById('desktopTabClipsBtn').classList.toggle('active', tab === 'clips');
+      document.getElementById('desktopTabStatsBtn').classList.toggle('active', tab === 'stats');
     }
 
     function setMobileTab(tab) {
@@ -1717,6 +1854,17 @@
       document.getElementById('tabClipsBtn').classList.toggle('active', tab === 'clips');
     }
 
+    function onPlayerFilterChange() {
+      const pf = document.getElementById('filterPlayer').value;
+      const rinkTeam = document.getElementById('rinkTeamFilter');
+      if (pf === '__OPP__') {
+        rinkTeam.value = 'Opponent';
+      } else if (pf === '__US__' || (pf !== 'ALL' && rinkTeam.value === 'Opponent')) {
+        rinkTeam.value = 'Us';
+      }
+      renderAll();
+    }
+
     function getFilteredEvents() {
       const per = document.getElementById('filterPeriod').value;
       const pf = document.getElementById('filterPlayer').value;
@@ -1724,7 +1872,11 @@
       const includeOnIce = ef === 'ALL' || ef === 'Goal';
       return getGameScopedEvents().filter(ev => {
         if (per !== 'ALL' && ev.period !== per) return false;
-        if (pf !== 'ALL') {
+        if (pf === '__OPP__') {
+          if (ev.team !== 'Opponent') return false;
+        } else if (pf === '__US__') {
+          if (ev.team !== 'Us') return false;
+        } else if (pf !== 'ALL') {
           const match = ev.player === pf
             || (includeOnIce && ev.onIce && ev.onIce.includes(pf))
             || (includeOnIce && ev.assists && ev.assists.includes(pf));
@@ -1772,8 +1924,14 @@
       const players = new Set(state.roster.filter(p => p && p !== 'Opp' && p !== 'Team'));
       state.events.forEach(e => { if (e.player && e.player !== 'Opp' && e.player !== 'Team') players.add(e.player); });
       const sortedPlayers = Array.from(players).sort(comparePlayerIds);
-      sel.innerHTML = '<option value="ALL">All Players</option>' +
-        sortedPlayers.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(formatPlayer(p))}</option>`).join('');
+      const playerOpts = sortedPlayers.length
+        ? `<optgroup label="Our Players">${sortedPlayers.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(formatPlayer(p))}</option>`).join('')}</optgroup>`
+        : '';
+      sel.innerHTML =
+        '<option value="ALL">All Players &amp; Opponent</option>' +
+        '<option value="__US__">Our Team Only</option>' +
+        '<option value="__OPP__">Opponent Only</option>' +
+        playerOpts;
       if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
     }
 
@@ -2059,6 +2217,7 @@
       const filtered = getFilteredEvents().slice().sort(compareEventsAsc);
       document.getElementById('logCountBadge').textContent = `${filtered.length} clips`;
       document.getElementById('tabClipsBtn').textContent = `🎬 Clips (${filtered.length})`;
+      document.getElementById('desktopTabClipsBtn').textContent = `🗺 Map & Clips (${filtered.length})`;
 
       document.getElementById('logBody').innerHTML = filtered.map(ev => {
         const ytLink = buildEventYouTubeLink(ev);
@@ -2133,6 +2292,10 @@
     }
 
     document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.getElementById('advancedModal').classList.contains('open')) {
+        closeAdvancedModal();
+        return;
+      }
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); seekRelative(-3); }

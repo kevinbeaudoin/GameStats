@@ -105,7 +105,7 @@ def main() -> None:
     parser.add_argument("--audio", required=True, help="Path to downloaded game .mp3 file")
     parser.add_argument("--out-dir", required=True, help="Directory to write chunks and manifest.json")
     parser.add_argument("--roster", default="roster.js", help="Path to roster.js")
-    parser.add_argument("--chunk-sec", type=int, default=300, help="Chunk length in seconds (default: 300 = 5 min)")
+    parser.add_argument("--chunk-sec", type=int, default=180, help="Chunk length in seconds (default: 180 = 3 min)")
     parser.add_argument("--overlap-sec", type=int, default=10, help="Overlap between chunks in seconds (default: 10)")
     parser.add_argument("--start-sec", type=int, default=0, help="Optional start offset in seconds")
     parser.add_argument("--end-sec", type=int, default=0, help="Optional end time in seconds (0 = full audio)")
@@ -136,40 +136,69 @@ def main() -> None:
     cur = start_bound
     idx = 1
 
-    while cur < end_bound:
-        c_end = min(cur + args.chunk_sec, end_bound)
-        chunk_file = chunks_dir / f"chunk_{idx:02d}_{cur}_{c_end}.mp3"
-        cmd = [
-            ffmpeg,
-            "-y",
-            "-v",
-            "error",
-            "-ss",
-            str(cur),
-            "-to",
-            str(c_end),
-            "-i",
-            str(audio_path),
-            "-c",
-            "copy",
-            str(chunk_file),
-        ]
-        subprocess.check_call(cmd)
-        chunks.append(
-            {
-                "index": idx,
-                "file": str(chunk_file),
-                "result_file": str(results_dir / f"chunk_{idx:02d}.json"),
-                "start_sec": cur,
-                "end_sec": c_end,
-                "duration_ms": (c_end - cur) * 1000,
-                "label": f"{fmt_mmss(cur)}-{fmt_mmss(c_end)}",
-            }
+    # Decode to uncompressed mono 16 kHz PCM WAV once so every chunk seek is
+    # 100% sample-accurate (avoids VBR MP3 fast-seek drift late in long games).
+    pcm_wav = out_dir / "_pcm_16k.wav"
+    try:
+        subprocess.check_call(
+            [
+                ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(audio_path),
+                "-vn",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-c:a",
+                "pcm_s16le",
+                str(pcm_wav),
+            ]
         )
-        if c_end >= end_bound:
-            break
-        cur += step
-        idx += 1
+
+        while cur < end_bound:
+            c_end = min(cur + args.chunk_sec, end_bound)
+            c_dur = c_end - cur
+            chunk_file = chunks_dir / f"chunk_{idx:02d}_{cur}_{c_end}.mp3"
+            cmd = [
+                ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-ss",
+                str(cur),
+                "-i",
+                str(pcm_wav),
+                "-t",
+                str(c_dur),
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                "48k",
+                str(chunk_file),
+            ]
+            subprocess.check_call(cmd)
+            chunks.append(
+                {
+                    "index": idx,
+                    "file": str(chunk_file),
+                    "result_file": str(results_dir / f"chunk_{idx:02d}.json"),
+                    "start_sec": cur,
+                    "end_sec": c_end,
+                    "duration_ms": c_dur * 1000,
+                    "label": f"{fmt_mmss(cur)}-{fmt_mmss(c_end)}",
+                }
+            )
+            if c_end >= end_bound:
+                break
+            cur += step
+            idx += 1
+    finally:
+        if pcm_wav.exists():
+            pcm_wav.unlink()
 
     roster_path = Path(args.roster)
     players = parse_roster_js(roster_path)
