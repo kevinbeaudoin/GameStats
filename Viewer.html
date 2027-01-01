@@ -550,6 +550,15 @@
       gap: 6px;
     }
 
+    .clip-card.active-clip {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    tbody tr.active-event-row td {
+      background: rgba(56, 189, 248, 0.14);
+    }
+
     .clip-card-top {
       display: flex;
       justify-content: space-between;
@@ -580,6 +589,39 @@
       header {
         padding: 8px 12px;
         gap: 6px;
+      }
+
+      .video-card.visible {
+        position: sticky;
+        top: 94px;
+        z-index: 22;
+        padding: 8px;
+        border-color: rgba(56, 189, 248, 0.45);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      }
+
+      .video-card .video-wrap {
+        max-height: 34vh;
+      }
+
+      .video-card .transport {
+        margin-top: 6px;
+        padding-top: 6px;
+        gap: 5px;
+      }
+
+      .video-card .transport button {
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+
+      .video-card .transport .kbd {
+        display: none;
+      }
+
+      .video-card .transport .time-badge {
+        font-size: 12px;
+        padding: 4px 7px;
       }
 
       header h1 {
@@ -696,6 +738,12 @@
         display: flex;
       }
     }
+
+    @media (max-width: 500px) {
+      .video-card .transport .hide-xs {
+        display: none;
+      }
+    }
   </style>
 </head>
 
@@ -739,7 +787,7 @@
     <button onclick="loadYouTubePlayer()" id="playYtBtn">▶ Play Inline</button>
     <button onclick="openYouTubeExternal()" title="Open YouTube video in a new browser tab">↗ Open YT</button>
     <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px; cursor:pointer;"
-      title="Clicking any shot dot or timestamp opens that YouTube clip directly in a new tab">
+      title="Always open clips in a new YouTube tab instead of the embedded player (Tip: Ctrl/Cmd+Click any clip to open externally)">
       <input type="checkbox" id="externalTabChk" onchange="syncVideoPlayerVisibility()" /> Clips in new tab
     </label>
     <label style="color:var(--muted); display:inline-flex; align-items:center; gap:4px;"
@@ -796,13 +844,17 @@
       <div class="transport">
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <button onclick="seekRelative(-5)">⏪ -5s</button>
-          <button onclick="seekRelative(-2)">◀ -2s</button>
-          <button onclick="togglePlay()">⏯ Play/Pause <span class="kbd">Space</span></button>
-          <button onclick="seekRelative(2)">+2s ▶</button>
+          <button class="hide-xs" onclick="seekRelative(-2)">◀ -2s</button>
+          <button onclick="togglePlay()">⏯ <span class="hide-xs">Play/Pause</span> <span class="kbd">Space</span></button>
+          <button class="hide-xs" onclick="seekRelative(2)">+2s ▶</button>
           <button onclick="seekRelative(5)">+5s ⏩</button>
           <button onclick="cycleSpeed()" id="speedBtn">1.0x</button>
         </div>
-        <div class="time-badge" id="timeDisplay">00:00</div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <div class="time-badge" id="timeDisplay">00:00</div>
+          <button onclick="openYouTubeExternal(getCurrentTime())" title="Open current video timestamp in YouTube">↗ <span class="hide-xs">External</span></button>
+          <button onclick="hideVideoPlayer()" title="Pause and hide embedded video player">✕ <span class="hide-xs">Hide</span></button>
+        </div>
       </div>
     </div>
 
@@ -895,7 +947,7 @@
     <!-- FULL-WIDTH EVENT LOG -->
     <div class="card" id="logCard">
       <div class="card-title">
-        <span>Event Log &amp; Video Clips</span>
+        <span>Event Log &amp; Video Clips <span style="font-weight:400; color:var(--muted); font-size:11px;">(click to play inline · Ctrl/Cmd+Click for YouTube)</span></span>
         <span id="logCountBadge" style="font-size:11px; color:var(--muted);"></span>
       </div>
       <div class="table-wrap" id="logTableWrap">
@@ -957,8 +1009,14 @@
     let ytActive = false;
     let ytPlayer = null;
     let ytReady = false;
+    let pendingYtLoad = null;
+    let activeEventIdx = null;
     const speeds = [0.5, 1.0, 1.5, 2.0];
     let speedIdx = 1;
+
+    function isExternalModifier(e) {
+      return Boolean(e && (e.ctrlKey || e.metaKey));
+    }
 
     function formatPlayer(id) {
       if (!id || id === 'Opp' || id === 'Team') return id || '';
@@ -980,18 +1038,25 @@
 
     (function init() {
       document.getElementById('logBody').addEventListener('click', e => {
+        const ytAnchor = e.target.closest('a[data-yt-link]');
+        if (ytAnchor) {
+          if (isExternalModifier(e)) return;
+          e.preventDefault();
+          jumpToEvent(Number(ytAnchor.dataset.eventIdx), { forceExternal: false });
+          return;
+        }
         const el = e.target.closest('[data-event-idx]');
-        if (el) jumpToEvent(Number(el.dataset.eventIdx));
+        if (el) jumpToEvent(Number(el.dataset.eventIdx), { forceExternal: isExternalModifier(e) });
       });
 
       document.getElementById('mobileClipList').addEventListener('click', e => {
         const el = e.target.closest('[data-event-idx]');
-        if (el) jumpToEvent(Number(el.dataset.eventIdx));
+        if (el) jumpToEvent(Number(el.dataset.eventIdx), { forceExternal: isExternalModifier(e) });
       });
 
       document.getElementById('shotLayer').addEventListener('click', e => {
         const dot = e.target.closest('[data-event-idx]');
-        if (dot) jumpToEvent(Number(dot.dataset.eventIdx));
+        if (dot) jumpToEvent(Number(dot.dataset.eventIdx), { forceExternal: isExternalModifier(e) });
       });
 
       if (window.location.protocol === 'file:') {
@@ -1406,8 +1471,39 @@
 
     function syncVideoPlayerVisibility() {
       const useExternal = document.getElementById('externalTabChk').checked;
+      if (useExternal) pauseCurrentVideo();
       const showInline = !useExternal && ytActive;
       document.getElementById('videoCard').classList.toggle('visible', showInline);
+    }
+
+    function hideVideoPlayer() {
+      pauseCurrentVideo();
+      ytActive = false;
+      syncVideoPlayerVisibility();
+    }
+
+    function scrollVideoIntoView() {
+      const card = document.getElementById('videoCard');
+      if (!card || !card.classList.contains('visible')) return;
+      const isMobile = window.innerWidth <= 720;
+      const rect = card.getBoundingClientRect();
+      if (isMobile) {
+        if (rect.top > window.innerHeight * 0.65) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else if (rect.top < 0 || rect.top > window.innerHeight * 0.65) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function setActiveEvent(idx) {
+      activeEventIdx = idx;
+      document.querySelectorAll('#logBody tr[data-row-idx]').forEach(tr => {
+        tr.classList.toggle('active-event-row', Number(tr.dataset.rowIdx) === idx);
+      });
+      document.querySelectorAll('#mobileClipList .clip-card[data-row-idx]').forEach(card => {
+        card.classList.toggle('active-clip', Number(card.dataset.rowIdx) === idx);
+      });
     }
 
     function updateYoutubeUrl() {
@@ -1436,25 +1532,30 @@
       return true;
     }
 
-    function loadYouTubePlayer() {
+    function loadYouTubePlayer(overrideVideoId = null, startSec = null, autoplay = true) {
       updateYoutubeUrl();
-      const id = extractYouTubeId(state.ytUrl);
+      const id = overrideVideoId || extractYouTubeId(state.ytUrl);
       if (!id) {
         showToast('Please select a game with a YouTube link or paste a YouTube URL first.', true);
         return;
       }
+      const startSeconds = startSec !== null ? Math.max(0, Math.floor(startSec)) : 0;
       if (window.location.protocol === 'file:' || document.getElementById('externalTabChk').checked) {
-        openYouTubeExternal(null, id);
-        showToast('Opened YouTube video in a new tab. Click any dot or timestamp to jump to clips!');
+        openYouTubeExternal(startSec !== null ? startSeconds : null, id);
+        showToast('Opened YouTube video in a new tab.');
         return;
       }
-      pauseCurrentVideo();
       document.getElementById('videoPlaceholder').style.display = 'none';
       document.getElementById('ytPlayerContainer').style.display = 'block';
       ytActive = true;
       syncVideoPlayerVisibility();
+      pendingYtLoad = { videoId: id, startSeconds, autoplay };
+
       if (!window.YT || !window.YT.Player) {
-        window.onYouTubeIframeAPIReady = () => createYT(id);
+        window.onYouTubeIframeAPIReady = () => {
+          const req = pendingYtLoad || { videoId: id, startSeconds, autoplay };
+          createYT(req.videoId, req.startSeconds, req.autoplay);
+        };
         if (!document.getElementById('ytIframeApiScript')) {
           const tag = document.createElement('script');
           tag.id = 'ytIframeApiScript';
@@ -1462,16 +1563,23 @@
           document.head.appendChild(tag);
         }
       } else if (ytPlayer && ytReady) {
-        ytPlayer.loadVideoById(id);
+        const currentId = ytPlayer.getVideoData ? ytPlayer.getVideoData().video_id : null;
+        if (currentId === id) {
+          ytPlayer.seekTo(startSeconds, true);
+          if (autoplay) ytPlayer.playVideo();
+        } else {
+          ytPlayer.loadVideoById({ videoId: id, startSeconds });
+        }
         ytPlayer.setPlaybackRate(speeds[speedIdx]);
-      } else {
-        createYT(id);
+      } else if (!ytPlayer) {
+        createYT(id, startSeconds, autoplay);
       }
     }
 
-    function createYT(id) {
+    function createYT(id, startSec = 0, autoplay = true) {
       document.getElementById('ytPlayerContainer').innerHTML = '<div id="ytInner"></div>';
-      const playerVars = { rel: 0 };
+      const playerVars = { rel: 0, playsinline: 1, autoplay: autoplay ? 1 : 0 };
+      if (startSec > 0) playerVars.start = startSec;
       if (window.location.protocol.startsWith('http')) {
         playerVars.origin = window.location.origin;
       }
@@ -1488,6 +1596,15 @@
               if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
             } catch (err) { }
             ytPlayer.setPlaybackRate(speeds[speedIdx]);
+            if (pendingYtLoad) {
+              const req = pendingYtLoad;
+              if (req.videoId !== id) {
+                ytPlayer.loadVideoById({ videoId: req.videoId, startSeconds: req.startSeconds });
+              } else {
+                if (req.startSeconds > 0) ytPlayer.seekTo(req.startSeconds, true);
+                if (req.autoplay) ytPlayer.playVideo();
+              }
+            }
           },
           onError: (e) => {
             const code = e && e.data;
@@ -1501,23 +1618,35 @@
       });
     }
 
-    function jumpToEvent(idx) {
+    function jumpToEvent(idx, opts = {}) {
       const ev = state.events[idx];
       if (!ev) return;
       const target = Math.max(0, ev.time - getLeadIn());
-      const useExternal = document.getElementById('externalTabChk').checked;
       const activeYtId = extractYouTubeId(state.ytUrl);
+      const targetVideoId = ev.ytVideoId || activeYtId;
+      const useExternal = Boolean(opts.forceExternal)
+        || window.location.protocol === 'file:'
+        || document.getElementById('externalTabChk').checked;
 
-      if (!useExternal && ytActive && ytPlayer && ytReady && (!ev.ytVideoId || ev.ytVideoId === activeYtId)) {
-        ytPlayer.seekTo(target, true);
-        ytPlayer.playVideo();
-      } else if (!useExternal && ytActive && ytPlayer && ytReady && ev.ytVideoId) {
+      setActiveEvent(idx);
+
+      if (useExternal) {
+        openYouTubeExternal(target, targetVideoId);
+        return;
+      }
+
+      if (!targetVideoId) {
+        showToast('No YouTube video attached to this game. Paste a YouTube URL above.', true);
+        return;
+      }
+
+      if (ev.ytVideoId && ev.ytVideoId !== activeYtId) {
         state.ytUrl = `https://youtu.be/${ev.ytVideoId}`;
         document.getElementById('ytUrlInput').value = state.ytUrl;
-        ytPlayer.loadVideoById({ videoId: ev.ytVideoId, startSeconds: target });
-      } else {
-        openYouTubeExternal(target, ev.ytVideoId || activeYtId);
       }
+
+      loadYouTubePlayer(targetVideoId, target, true);
+      scrollVideoIntoView();
     }
 
     function getCurrentTime() {
@@ -1933,10 +2062,10 @@
 
       document.getElementById('logBody').innerHTML = filtered.map(ev => {
         const ytLink = buildEventYouTubeLink(ev);
-        return `<tr>
+        return `<tr data-row-idx="${ev._idx}" class="${activeEventIdx === ev._idx ? 'active-event-row' : ''}">
           ${showGameCol ? `<td style="color:var(--muted);">${escapeHtml(ev.gameKey)}</td>` : ''}
           <td>${escapeHtml(ev.period)}</td>
-          <td><span class="link-btn" data-event-idx="${ev._idx}">${formatTime(ev.time)}</span></td>
+          <td><span class="link-btn" data-event-idx="${ev._idx}" title="Play in embedded viewer (Ctrl/Cmd+Click to open in YouTube)">${formatTime(ev.time)}</span></td>
           <td><span class="pill-tag ${ev.team === 'Us' ? 'tag-us' : 'tag-opp'}">${escapeHtml(ev.team)}</span></td>
           <td><strong>${escapeHtml(formatPlayer(ev.player))}</strong></td>
           <td>${escapeHtml(ev.type)}</td>
@@ -1948,20 +2077,20 @@
             ${ev.note ? `<span style="color:var(--muted);">(${escapeHtml(ev.note)})</span>` : ''}
           </td>
           <td style="color:var(--muted);" title="${ev.onIce ? escapeHtml(ev.onIce.map(p => formatPlayer(p)).join(', ')) : ''}">${ev.onIce ? escapeHtml(ev.onIce.join(' ')) : ''}</td>
-          <td>${ytLink ? `<a class="link-btn" href="${escapeHtml(ytLink)}" target="_blank" rel="noopener">▶ YT</a>` : '<span style="color:var(--muted);">—</span>'}</td>
+          <td>${ytLink ? `<a class="link-btn" href="${escapeHtml(ytLink)}" target="_blank" rel="noopener" data-event-idx="${ev._idx}" data-yt-link="1" title="Play in embedded viewer (Ctrl/Cmd+Click to open in YouTube)">▶ YT</a>` : '<span style="color:var(--muted);">—</span>'}</td>
         </tr>`;
       }).join('');
 
       document.getElementById('mobileClipList').innerHTML = filtered.length ? filtered.map(ev => {
         const ytLink = buildEventYouTubeLink(ev);
-        return `<div class="clip-card">
+        return `<div class="clip-card${activeEventIdx === ev._idx ? ' active-clip' : ''}" data-row-idx="${ev._idx}">
           <div class="clip-card-top">
             <div class="clip-card-meta">
               <span class="pill-tag ${ev.team === 'Us' ? 'tag-us' : 'tag-opp'}">${escapeHtml(ev.team)}</span>
               <strong>${escapeHtml(ev.period)} · ${formatTime(ev.time)}</strong>
               ${showGameCol ? `<span style="color:var(--muted);">${escapeHtml(ev.gameKey)}</span>` : ''}
             </div>
-            ${ytLink ? `<button class="clip-watch-btn" data-event-idx="${ev._idx}">▶ Watch</button>` : ''}
+            ${ytLink ? `<button class="clip-watch-btn" data-event-idx="${ev._idx}" title="Play in embedded viewer (Ctrl/Cmd+Click to open in YouTube)">▶ Watch</button>` : ''}
           </div>
           <div class="clip-card-meta">
             <strong>${escapeHtml(formatPlayer(ev.player))}</strong>

@@ -164,7 +164,15 @@
       min-width: 200px;
     }
 
+    .video-workspace {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
     .video-stage {
+      flex: 1;
+      min-width: 0;
       width: 100%;
       height: calc(100vh - 150px);
       min-height: 360px;
@@ -176,8 +184,113 @@
       justify-content: center;
     }
 
-    body.source-collapsed .video-stage {
+    body.source-collapsed .video-stage,
+    body.source-collapsed .edit-side-panel {
       height: calc(100vh - 110px);
+    }
+
+    .edit-side-panel {
+      display: none;
+      width: 360px;
+      flex-shrink: 0;
+      height: calc(100vh - 150px);
+      min-height: 360px;
+      background: var(--panel);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .edit-side-panel.open {
+      display: flex;
+    }
+
+    .edit-panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .edit-panel-header h3 {
+      margin: 0;
+      font-size: 13px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .vcr-bar {
+      display: grid;
+      grid-template-columns: auto auto 1fr auto auto;
+      gap: 4px;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px;
+    }
+
+    .vcr-bar button {
+      padding: 5px 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .edit-pos-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .edit-mini-rink {
+      width: 100%;
+      max-width: 175px;
+      margin: 4px auto 0 auto;
+    }
+
+    .edit-roster-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+      max-height: 72px;
+      overflow-y: auto;
+    }
+
+    .edit-roster-pills .player-pill {
+      padding: 2px 7px;
+      font-size: 11px;
+    }
+
+    .edit-panel-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 960px) {
+      .video-workspace {
+        flex-direction: column;
+      }
+
+      .edit-side-panel {
+        width: 100%;
+        height: auto;
+        min-height: 0;
+      }
     }
 
     .video-stage video,
@@ -409,6 +522,10 @@
 
     .filter-banner.visible {
       display: flex;
+    }
+
+    tbody tr.active-event-row td {
+      background: rgba(56, 189, 248, 0.14);
     }
 
     /* Roster Pills */
@@ -675,14 +792,137 @@
       </label>
     </div>
 
-    <div class="video-stage">
-      <div class="video-placeholder" id="videoPlaceholder">
-        <strong>Paste your Unlisted YouTube URL above</strong> and click <strong>▶ Play YT</strong>.<br />
-        <span style="font-size:12px;">Click any action button below (or press <strong>S</strong> Shot,
-          <strong>F</strong> Faceoff, <strong>T</strong> Turnover, <strong>P</strong> Penalty, <strong>G</strong> Goal
-          +/-) to pop up a streamlined modal in the top-right corner.</span>
+    <div class="video-workspace" id="videoWorkspace">
+      <div class="video-stage">
+        <div class="video-placeholder" id="videoPlaceholder">
+          <strong>Paste your Unlisted YouTube URL above</strong> and click <strong>▶ Play YT</strong>.<br />
+          <span style="font-size:12px;">Click any action button below (or press <strong>S</strong> Shot,
+            <strong>F</strong> Faceoff, <strong>T</strong> Turnover, <strong>P</strong> Penalty, <strong>G</strong> Goal
+            +/-) to pop up a streamlined modal in the top-right corner.</span>
+        </div>
+        <div id="ytPlayerContainer" style="display:none; width:100%; height:100%;"></div>
       </div>
-      <div id="ytPlayerContainer" style="display:none; width:100%; height:100%;"></div>
+
+      <!-- Side-by-Side Tag Edition Panel -->
+      <aside class="edit-side-panel" id="editPanel" aria-label="Tag Edition Panel">
+        <div class="edit-panel-header">
+          <h3>✏️ Tag Editor <span class="edit-pos-badge" id="editPosBadge">0 / 0</span></h3>
+          <button onclick="closeEditModal()" style="padding:2px 7px;" title="Close Tag Editor (Esc)">✕</button>
+        </div>
+
+        <div class="vcr-bar" aria-label="Event navigation controls">
+          <button id="vcrFirstBtn" onclick="jumpEditEvent('first')" title="First event">⏮</button>
+          <button id="vcrPrevBtn" onclick="jumpEditEvent('prev')" title="Previous event ([)">◀</button>
+          <button class="primary" id="vcrReplayBtn" onclick="replayCurrentEditEvent()" title="Replay this event (R)">↻ Replay</button>
+          <button id="vcrNextBtn" onclick="jumpEditEvent('next')" title="Next event (])">▶</button>
+          <button id="vcrLastBtn" onclick="jumpEditEvent('last')" title="Last event">⏭</button>
+        </div>
+
+        <div class="form-grid" style="gap:7px; margin-bottom:0;">
+          <div class="form-field">
+            <label>Period</label>
+            <select id="editPeriod">
+              <option>P1</option>
+              <option>P2</option>
+              <option>P3</option>
+              <option>OT</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Time (MM:SS)</label>
+            <div style="display:flex; gap:4px;">
+              <input id="editTime" type="text" placeholder="04:15" style="flex:1; min-width:0;" />
+              <button type="button" onclick="setEditTimeToNow()" style="padding:4px 6px; font-size:11px;" title="Set to current video playback time">⏱</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label>Event Type</label>
+            <select id="editType" onchange="onEditTypeChange()">
+              <option value="Shot">Shot</option>
+              <option value="Faceoff">Faceoff</option>
+              <option value="Turnover">Turnover</option>
+              <option value="Penalty">Penalty</option>
+              <option value="Goal">Goal</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Team</label>
+            <select id="editTeam" onchange="if(document.getElementById('editType').value==='Shot') renderEditRinkMarker()">
+              <option value="Us">Our Team</option>
+              <option value="Opponent">Opponent</option>
+            </select>
+          </div>
+          <div class="form-field full">
+            <label>Result / Detail</label>
+            <select id="editDetail" onchange="onEditDetailChange()"></select>
+          </div>
+          <div class="form-field full">
+            <label>Player</label>
+            <input id="editPlayer" type="text" />
+            <div class="edit-roster-pills" id="editRosterPills"></div>
+          </div>
+          <div class="form-field full" id="editStrengthWrap">
+            <label>Strength</label>
+            <select id="editStrength">
+              <option value="EV">EV (Even Strength)</option>
+              <option value="PP">PP (Power Play)</option>
+              <option value="PK">PK (Shorthanded)</option>
+            </select>
+          </div>
+          <div class="form-field full" id="editScWrap">
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--amber);">
+              <input type="checkbox" id="editSC" /> ★ Scoring Chance
+            </label>
+          </div>
+          <div class="form-field full" id="editRinkWrap" style="display:none;">
+            <label style="display:flex; justify-content:space-between; align-items:center;">
+              <span>Shot Location (click ice)</span>
+              <span id="editCoordStatus" style="color:var(--muted); font-weight:400;">Not set</span>
+            </label>
+            <div class="edit-mini-rink">
+              <div class="rink-container" onclick="handleEditRinkClick(event)">
+                <svg id="editRinkSvg" viewBox="0 0 400 440" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M 8 432 L 8 64 A 56 56 0 0 1 64 8 L 336 8 A 56 56 0 0 1 392 64 L 392 432 Z" fill="#f8fafc"
+                    stroke="#334155" stroke-width="4" />
+                  <line x1="9" y1="56" x2="391" y2="56" stroke="#ef4444" stroke-width="2.5" />
+                  <rect x="178" y="36" width="44" height="20" rx="5" fill="#e2e8f0" stroke="#ef4444" stroke-width="2.5" />
+                  <path d="M 172 56 A 28 28 0 0 0 228 56 Z" fill="#93c5fd" stroke="#ef4444" stroke-width="2" />
+                  <path d="M 155 56 L 140 215 L 260 215 L 245 56" fill="rgba(245, 158, 11, 0.06)" stroke="#cbd5e1"
+                    stroke-width="1" stroke-dasharray="5,5" />
+                  <circle cx="102" cy="165" r="52" fill="none" stroke="#ef4444" stroke-width="2" />
+                  <circle cx="102" cy="165" r="4" fill="#ef4444" />
+                  <circle cx="298" cy="165" r="52" fill="none" stroke="#ef4444" stroke-width="2" />
+                  <circle cx="298" cy="165" r="4" fill="#ef4444" />
+                  <line x1="8" y1="375" x2="392" y2="375" stroke="#2563eb" stroke-width="7" />
+                  <circle cx="102" cy="408" r="4" fill="#ef4444" />
+                  <circle cx="298" cy="408" r="4" fill="#ef4444" />
+                  <g id="editRinkMarkerLayer"></g>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="form-field full" id="editAssistsWrap">
+            <label>Assists — space separated (max 2)</label>
+            <input id="editAssists" type="text" placeholder="#84 #62" />
+          </div>
+          <div class="form-field full">
+            <label>On Ice (+/-) — space separated</label>
+            <input id="editOnIce" type="text" placeholder="#63 #10 #22" />
+          </div>
+          <div class="form-field full">
+            <label>Note</label>
+            <input id="editNote" type="text" />
+          </div>
+        </div>
+
+        <div class="edit-panel-footer">
+          <button class="danger" onclick="deleteCurrentEditEvent()" title="Delete event and move to next">🗑</button>
+          <div style="display:flex; gap:5px;">
+            <button onclick="saveEditEvent({ keepOpen: true })">✓ Save</button>
+            <button class="primary" onclick="saveEditAndNext()" title="Save changes and jump to next event">Save &amp; Next ▶</button>
+          </div>
+        </div>
+      </aside>
     </div>
 
     <!-- Single Slim Transport + Action Bar -->
@@ -698,6 +938,7 @@
       </div>
 
       <div class="dock-group">
+        <button id="reviewEventsBtn" onclick="toggleEditPanelReview()" title="Open side-by-side Tag Editor to review and update events with video replay">🎬 Review Tags</button>
         <button class="shot-cta" onclick="openEventPopup('Shot')">🎯 Shot <span class="kbd">S</span></button>
         <button onclick="openEventPopup('Faceoff', 'Win')">🏒 Faceoff <span class="kbd">F</span></button>
         <button onclick="openEventPopup('Turnover', 'Giveaway')">🔄 Turnover <span class="kbd">T</span></button>
@@ -792,7 +1033,7 @@
 
     <div class="card">
       <div class="card-title">
-        <span>Event Log (Auto-Saved · Click ✏️ to Edit)</span>
+        <span>Event Log <span style="font-weight:400; color:var(--muted); font-size:11px;">(Auto-Saved · Click time/YT to play inline · Ctrl/Cmd+Click for YouTube · ✏️ to Edit)</span></span>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <select id="filterPeriod" onchange="renderAll()">
             <option value="ALL">All Periods</option>
@@ -996,72 +1237,6 @@
     </div>
   </div>
 
-  <!-- Edit Existing Event Modal -->
-  <div class="modal-backdrop" id="editModal">
-    <div class="modal">
-      <h3>Edit Logged Event</h3>
-      <div class="form-grid">
-        <div class="form-field">
-          <label>Period</label>
-          <select id="editPeriod">
-            <option>P1</option>
-            <option>P2</option>
-            <option>P3</option>
-            <option>OT</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label>Time (MM:SS)</label>
-          <input id="editTime" type="text" placeholder="04:15" />
-        </div>
-        <div class="form-field">
-          <label>Team</label>
-          <select id="editTeam">
-            <option value="Us">Our Team</option>
-            <option value="Opponent">Opponent</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label>Player</label>
-          <input id="editPlayer" type="text" />
-        </div>
-        <div class="form-field full">
-          <label>Result / Detail</label>
-          <select id="editDetail"></select>
-        </div>
-        <div class="form-field full" id="editStrengthWrap">
-          <label>Strength</label>
-          <select id="editStrength">
-            <option value="EV">EV (Even Strength)</option>
-            <option value="PP">PP (Power Play)</option>
-            <option value="PK">PK (Shorthanded)</option>
-          </select>
-        </div>
-        <div class="form-field full" id="editScWrap">
-          <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--amber);">
-            <input type="checkbox" id="editSC" /> ★ Scoring Chance
-          </label>
-        </div>
-        <div class="form-field full" id="editAssistsWrap">
-          <label>Assists — space separated (max 2, e.g. #84 #62)</label>
-          <input id="editAssists" type="text" />
-        </div>
-        <div class="form-field full">
-          <label>On Ice (+/-) — space separated (e.g. #63 #10 #22)</label>
-          <input id="editOnIce" type="text" />
-        </div>
-        <div class="form-field full">
-          <label>Note</label>
-          <input id="editNote" type="text" />
-        </div>
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button onclick="closeEditModal()">Cancel</button>
-        <button class="primary" onclick="saveEditEvent()">Save Changes</button>
-      </div>
-    </div>
-  </div>
-
   <div class="toast" id="toast"></div>
 
   <script src="roster.js"></script>
@@ -1149,7 +1324,11 @@
     let lastSelectedPlayer = '#63';
     let ytPlayer = null;
     let ytReady = false;
+    let pendingYtLoad = null;
+    let activeEventId = null;
     let editingId = null;
+    let editDraftX = null;
+    let editDraftY = null;
     const speeds = [0.5, 1.0, 1.5, 2.0];
     let speedIdx = 1;
     const undoStack = [];
@@ -1254,8 +1433,18 @@
       });
 
       document.getElementById('logBody').addEventListener('click', e => {
+        const ytAnchor = e.target.closest('a[data-yt-link]');
+        if (ytAnchor) {
+          if (isExternalModifier(e)) return;
+          e.preventDefault();
+          playEventAt(Number(ytAnchor.dataset.seekTime), { forceExternal: false, eventId: ytAnchor.dataset.eventId });
+          return;
+        }
         const seekEl = e.target.closest('[data-seek-time]');
-        if (seekEl) { seekTo(Math.max(0, Number(seekEl.dataset.seekTime) - getLeadIn())); return; }
+        if (seekEl) {
+          playEventAt(Number(seekEl.dataset.seekTime), { forceExternal: isExternalModifier(e), eventId: seekEl.dataset.eventId });
+          return;
+        }
         const editBtn = e.target.closest('[data-edit-id]');
         if (editBtn) { openEditModal(editBtn.dataset.editId); return; }
         const delBtn = e.target.closest('[data-delete-id]');
@@ -1266,8 +1455,18 @@
         const dot = e.target.closest('[data-seek-time]');
         if (!dot) return;
         e.stopPropagation();
-        seekTo(Math.max(0, Number(dot.dataset.seekTime) - getLeadIn()));
+        playEventAt(Number(dot.dataset.seekTime), { forceExternal: isExternalModifier(e), eventId: dot.dataset.eventId });
       });
+
+      document.getElementById('editRosterPills').addEventListener('click', e => {
+        const pill = e.target.closest('[data-edit-roster]');
+        if (!pill) return;
+        document.getElementById('editPlayer').value = pill.dataset.editRoster;
+        document.getElementById('editTeam').value = 'Us';
+        renderEditRosterPills();
+      });
+
+      document.getElementById('editPlayer').addEventListener('input', () => renderEditRosterPills());
 
       renderAll();
       setInterval(updateClock, 250);
@@ -1353,7 +1552,40 @@
       renderLog();
     }
 
-    function loadYouTubePlayer(startSec = null) {
+    function isExternalModifier(e) {
+      return Boolean(e && (e.ctrlKey || e.metaKey));
+    }
+
+    function openYouTubeExternal(sec = null) {
+      const id = extractYouTubeId(state.ytUrl);
+      if (!id) {
+        showToast('No YouTube URL set. Paste a YouTube link above first.', true);
+        return false;
+      }
+      const url = sec === null
+        ? `https://youtu.be/${id}`
+        : `https://youtu.be/${id}?t=${Math.max(0, Math.floor(sec))}`;
+      window.open(url, '_blank', 'noopener');
+      return true;
+    }
+
+    function scrollVideoIntoView() {
+      const hero = document.querySelector('.video-hero');
+      if (!hero) return;
+      const rect = hero.getBoundingClientRect();
+      if (rect.top < -40 || rect.bottom < 120) {
+        hero.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function setActiveEventRow(id) {
+      activeEventId = id || null;
+      document.querySelectorAll('#logBody tr[data-row-id]').forEach(tr => {
+        tr.classList.toggle('active-event-row', activeEventId !== null && tr.dataset.rowId === activeEventId);
+      });
+    }
+
+    function loadYouTubePlayer(startSec = null, autoplay = false) {
       updateYoutubeUrl();
       const id = extractYouTubeId(state.ytUrl);
       if (!id) {
@@ -1375,12 +1607,16 @@
         return;
       }
       const resumeAt = startSec !== null ? Math.max(0, Math.floor(startSec)) : Math.max(0, Math.floor(state.lastTime || 0));
-      pauseCurrentVideo();
       document.getElementById('videoPlaceholder').style.display = 'none';
       document.getElementById('ytPlayerContainer').style.display = 'block';
       toggleSourceBar(true);
+      pendingYtLoad = { videoId: id, startSeconds: resumeAt, autoplay };
+
       if (!window.YT || !window.YT.Player) {
-        window.onYouTubeIframeAPIReady = () => createYT(id, resumeAt);
+        window.onYouTubeIframeAPIReady = () => {
+          const req = pendingYtLoad || { videoId: id, startSeconds: resumeAt, autoplay };
+          createYT(req.videoId, req.startSeconds, req.autoplay);
+        };
         if (!document.getElementById('ytIframeApiScript')) {
           const tag = document.createElement('script');
           tag.id = 'ytIframeApiScript';
@@ -1388,17 +1624,27 @@
           document.head.appendChild(tag);
         }
       } else if (ytPlayer && ytReady) {
-        if (resumeAt > 0) ytPlayer.cueVideoById({ videoId: id, startSeconds: resumeAt });
-        else ytPlayer.loadVideoById(id);
+        const currentId = ytPlayer.getVideoData ? ytPlayer.getVideoData().video_id : null;
+        if (currentId === id) {
+          ytPlayer.seekTo(resumeAt, true);
+          if (autoplay) ytPlayer.playVideo();
+        } else if (autoplay) {
+          ytPlayer.loadVideoById({ videoId: id, startSeconds: resumeAt });
+        } else if (resumeAt > 0) {
+          ytPlayer.cueVideoById({ videoId: id, startSeconds: resumeAt });
+        } else {
+          ytPlayer.loadVideoById(id);
+        }
         ytPlayer.setPlaybackRate(speeds[speedIdx]);
-      } else {
-        createYT(id, resumeAt);
+      } else if (!ytPlayer) {
+        createYT(id, resumeAt, autoplay);
       }
     }
 
-    function createYT(id, startSec = 0) {
+    function createYT(id, startSec = 0, autoplay = false) {
       document.getElementById('ytPlayerContainer').innerHTML = '<div id="ytInner"></div>';
-      const playerVars = { rel: 0 };
+      const playerVars = { rel: 0, playsinline: 1 };
+      if (autoplay) playerVars.autoplay = 1;
       if (startSec > 0) playerVars.start = startSec;
       if (window.location.protocol.startsWith('http')) {
         playerVars.origin = window.location.origin;
@@ -1416,7 +1662,14 @@
               if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
             } catch (err) { }
             ytPlayer.setPlaybackRate(speeds[speedIdx]);
-            if (startSec > 0) e.target.seekTo(startSec, true);
+            const req = pendingYtLoad || { videoId: id, startSeconds: startSec, autoplay };
+            if (req.videoId !== id) {
+              if (req.autoplay) ytPlayer.loadVideoById({ videoId: req.videoId, startSeconds: req.startSeconds });
+              else ytPlayer.cueVideoById({ videoId: req.videoId, startSeconds: req.startSeconds });
+            } else {
+              if (req.startSeconds > 0) e.target.seekTo(req.startSeconds, true);
+              if (req.autoplay) e.target.playVideo();
+            }
           },
           onError: (e) => {
             const code = e && e.data;
@@ -1428,6 +1681,32 @@
           }
         }
       });
+    }
+
+    function playEventAt(eventSec, opts = {}) {
+      const target = Math.max(0, eventSec - getLeadIn());
+      if (opts.eventId) {
+        setActiveEventRow(opts.eventId);
+        if (!opts.skipPanelSync && isEditPanelOpen() && editingId !== opts.eventId) {
+          openEditModal(opts.eventId, { noSeek: true });
+        }
+      }
+
+      if (opts.forceExternal || window.location.protocol === 'file:') {
+        openYouTubeExternal(target);
+        return;
+      }
+
+      if (ytPlayer && ytReady) {
+        ytPlayer.seekTo(target, true);
+        ytPlayer.playVideo();
+        scrollVideoIntoView();
+      } else if (extractYouTubeId(state.ytUrl)) {
+        loadYouTubePlayer(target, true);
+        scrollVideoIntoView();
+      } else {
+        showToast('No YouTube URL set. Paste a YouTube link above first.', true);
+      }
     }
 
     function getCurrentTime() {
@@ -1890,64 +2169,283 @@
       showToast(`Logged ${ev.type}: ${ev.detail} (${ev.team === 'Us' ? ev.player : 'Opponent'})`);
     }
 
-    // --- Edit / Delete Existing Event ---
-    function openEditModal(id) {
+    // --- Side-by-Side Tag Edition Panel & VCR Navigation ---
+    function isEditPanelOpen() {
+      const panel = document.getElementById('editPanel');
+      return Boolean(panel && panel.classList.contains('open'));
+    }
+
+    function getDetailOptionsForType(type) {
+      return type === 'Shot' ? ['Goal', 'Goalie Save', 'Blocked (Def)', 'Missed'] :
+        type === 'Faceoff' ? ['Win', 'Loss'] :
+          type === 'Turnover' ? ['Giveaway', 'Takeaway'] :
+            type === 'Penalty' ? ['2 min', '4 min', '5 min', '10 min'] : ['Goal For (+)', 'Goal Against (-)'];
+    }
+
+    function getReviewEventsList() {
+      const filtered = getFilteredEvents().slice().sort(compareEventsAsc);
+      if (editingId && !filtered.some(e => e.id === editingId)) {
+        return state.events.slice().sort(compareEventsAsc);
+      }
+      return filtered;
+    }
+
+    function updateEditPanelNav() {
+      const list = getReviewEventsList();
+      const idx = list.findIndex(e => e.id === editingId);
+      const badge = document.getElementById('editPosBadge');
+      badge.textContent = idx >= 0 ? `${idx + 1} / ${list.length}` : `0 / ${list.length}`;
+      document.getElementById('vcrFirstBtn').disabled = idx <= 0;
+      document.getElementById('vcrPrevBtn').disabled = idx <= 0;
+      document.getElementById('vcrNextBtn').disabled = idx < 0 || idx >= list.length - 1;
+      document.getElementById('vcrLastBtn').disabled = idx < 0 || idx >= list.length - 1;
+    }
+
+    function renderEditRosterPills() {
+      const current = document.getElementById('editPlayer').value.trim();
+      document.getElementById('editRosterPills').innerHTML = state.roster.map(p =>
+        `<span class="player-pill ${p === current ? 'selected' : ''}" data-edit-roster="${escapeHtml(p)}" title="${escapeHtml(formatPlayer(p, 'full'))}">${escapeHtml(formatPlayer(p, 'short'))}</span>`
+      ).join('');
+    }
+
+    function renderEditRinkMarker() {
+      const layer = document.getElementById('editRinkMarkerLayer');
+      const status = document.getElementById('editCoordStatus');
+      if (editDraftX === null || editDraftY === null) {
+        layer.innerHTML = '';
+        status.textContent = 'Not set';
+        status.style.color = 'var(--muted)';
+        return;
+      }
+      const cx = (editDraftX / 100) * 400;
+      const cy = (editDraftY / 100) * 440;
+      const detail = document.getElementById('editDetail').value;
+      const team = document.getElementById('editTeam').value;
+      const stroke = team === 'Us' ? '#0f172a' : '#ef4444';
+      layer.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="16" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="4,3"/>
+        <circle cx="${cx}" cy="${cy}" r="8.5" fill="${dotColor(detail)}" stroke="${stroke}" stroke-width="2.5"/>
+      `;
+      status.textContent = `📍 (${editDraftX}%, ${editDraftY}%)`;
+      status.style.color = 'var(--green)';
+    }
+
+    function handleEditRinkClick(evt) {
+      const rect = document.getElementById('editRinkSvg').getBoundingClientRect();
+      editDraftX = +Math.min(100, Math.max(0, ((evt.clientX - rect.left) / rect.width) * 100)).toFixed(1);
+      editDraftY = +Math.min(100, Math.max(0, ((evt.clientY - rect.top) / rect.height) * 100)).toFixed(1);
+      renderEditRinkMarker();
+    }
+
+    function syncEditTypeFields(type, detailVal) {
+      const detailSel = document.getElementById('editDetail');
+      const options = getDetailOptionsForType(type);
+      detailSel.innerHTML = options.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+      detailSel.value = options.includes(detailVal) ? detailVal : options[0];
+
+      const hasStr = type === 'Shot' || type === 'Goal';
+      document.getElementById('editStrengthWrap').style.display = hasStr ? 'flex' : 'none';
+      document.getElementById('editScWrap').style.display = type === 'Shot' ? 'flex' : 'none';
+      document.getElementById('editRinkWrap').style.display = type === 'Shot' ? 'flex' : 'none';
+      onEditDetailChange();
+    }
+
+    function onEditTypeChange() {
+      const type = document.getElementById('editType').value;
+      syncEditTypeFields(type, null);
+      if (type === 'Shot') renderEditRinkMarker();
+    }
+
+    function onEditDetailChange() {
+      const type = document.getElementById('editType').value;
+      const detail = document.getElementById('editDetail').value;
+      document.getElementById('editAssistsWrap').style.display = (type === 'Goal' || detail === 'Goal') ? 'flex' : 'none';
+      if (type === 'Shot') renderEditRinkMarker();
+    }
+
+    function setEditTimeToNow() {
+      const t = getCurrentTime();
+      document.getElementById('editTime').value = formatTime(t);
+    }
+
+    function hasEditChanges(ev) {
+      if (!ev) return false;
+      const period = document.getElementById('editPeriod').value;
+      const time = parseTime(document.getElementById('editTime').value);
+      const type = document.getElementById('editType').value;
+      const team = document.getElementById('editTeam').value;
+      const player = document.getElementById('editPlayer').value.trim() || (team === 'Us' ? lastSelectedPlayer : 'Opp');
+      const detail = document.getElementById('editDetail').value;
+      const strength = (type === 'Shot' || type === 'Goal') ? document.getElementById('editStrength').value : '';
+      const sc = type === 'Shot' ? document.getElementById('editSC').checked : false;
+      const x = type === 'Shot' ? editDraftX : null;
+      const y = type === 'Shot' ? editDraftY : null;
+      const rawAssists = document.getElementById('editAssists').value.trim();
+      const assists = rawAssists ? rawAssists.split(/[\s,]+/).filter(Boolean).slice(0, 2) : [];
+      const rawOnIce = document.getElementById('editOnIce').value.trim();
+      const onIce = rawOnIce ? rawOnIce.split(/[\s,]+/).filter(Boolean) : [];
+      const note = document.getElementById('editNote').value.trim();
+
+      return ev.period !== period ||
+        ev.time !== time ||
+        ev.type !== type ||
+        ev.team !== team ||
+        ev.player !== player ||
+        ev.detail !== detail ||
+        (ev.strength || '') !== strength ||
+        Boolean(ev.scoringChance) !== sc ||
+        ev.x !== x ||
+        ev.y !== y ||
+        (ev.assists || []).join(' ') !== assists.join(' ') ||
+        (ev.onIce || []).join(' ') !== onIce.join(' ') ||
+        (ev.note || '') !== note;
+    }
+
+    function openEditModal(id, opts = {}) {
       const ev = state.events.find(e => e.id === id);
       if (!ev) return;
       editingId = id;
+      editDraftX = ev.type === 'Shot' && ev.x !== null && ev.x !== undefined ? ev.x : null;
+      editDraftY = ev.type === 'Shot' && ev.y !== null && ev.y !== undefined ? ev.y : null;
+
       document.getElementById('editPeriod').value = ev.period;
       document.getElementById('editTime').value = formatTime(ev.time);
+      document.getElementById('editType').value = ev.type;
       document.getElementById('editTeam').value = ev.team;
       document.getElementById('editPlayer').value = ev.player;
       document.getElementById('editSC').checked = !!ev.scoringChance;
+      document.getElementById('editStrength').value = ev.strength || 'EV';
       document.getElementById('editAssists').value = (ev.assists || []).join(' ');
-      document.getElementById('editAssistsWrap').style.display = (ev.type === 'Goal' || ev.detail === 'Goal') ? 'flex' : 'none';
       document.getElementById('editOnIce').value = (ev.onIce || []).join(' ');
       document.getElementById('editNote').value = ev.note || '';
-      const detailSel = document.getElementById('editDetail');
-      const options = ev.type === 'Shot' ? ['Goal', 'Goalie Save', 'Blocked (Def)', 'Missed'] :
-        ev.type === 'Faceoff' ? ['Win', 'Loss'] :
-          ev.type === 'Turnover' ? ['Giveaway', 'Takeaway'] :
-            ev.type === 'Penalty' ? ['2 min', '4 min', '5 min', '10 min'] : ['Goal For (+)', 'Goal Against (-)'];
-      detailSel.innerHTML = options.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
-      detailSel.value = ev.detail;
-      const hasStr = ev.type === 'Shot' || ev.type === 'Goal';
-      document.getElementById('editStrengthWrap').style.display = hasStr ? 'flex' : 'none';
-      document.getElementById('editStrength').value = ev.strength || 'EV';
-      document.getElementById('editScWrap').style.display = ev.type === 'Shot' ? 'flex' : 'none';
-      document.getElementById('editModal').classList.add('open');
+
+      syncEditTypeFields(ev.type, ev.detail);
+      renderEditRosterPills();
+      if (ev.type === 'Shot') renderEditRinkMarker();
+
+      document.getElementById('editPanel').classList.add('open');
+      document.getElementById('reviewEventsBtn').classList.add('active');
+      setActiveEventRow(id);
+      updateEditPanelNav();
+
+      if (!opts.noSeek) {
+        playEventAt(ev.time, { eventId: id, skipPanelSync: true });
+      }
     }
 
     function closeEditModal() {
-      document.getElementById('editModal').classList.remove('open');
+      document.getElementById('editPanel').classList.remove('open');
+      document.getElementById('reviewEventsBtn').classList.remove('active');
       editingId = null;
     }
 
-    function saveEditEvent() {
+    function toggleEditPanelReview() {
+      if (isEditPanelOpen()) {
+        closeEditModal();
+        return;
+      }
+      const list = getReviewEventsList();
+      if (!list.length) {
+        showToast('No events to review yet.', true);
+        return;
+      }
+      const target = (activeEventId && list.find(e => e.id === activeEventId)) || list[0];
+      openEditModal(target.id);
+    }
+
+    function jumpEditEvent(direction) {
+      const currentEv = state.events.find(e => e.id === editingId);
+      if (currentEv && hasEditChanges(currentEv)) {
+        saveEditEvent({ keepOpen: true, silent: true });
+      }
+      const list = getReviewEventsList();
+      if (!list.length) {
+        closeEditModal();
+        return;
+      }
+      const curIdx = list.findIndex(e => e.id === editingId);
+      let nextIdx = curIdx;
+      if (direction === 'first') nextIdx = 0;
+      else if (direction === 'last') nextIdx = list.length - 1;
+      else if (direction === 'prev') nextIdx = Math.max(0, curIdx - 1);
+      else if (direction === 'next') nextIdx = Math.min(list.length - 1, curIdx + 1);
+
+      if (nextIdx >= 0 && nextIdx < list.length) {
+        openEditModal(list[nextIdx].id);
+      }
+    }
+
+    function replayCurrentEditEvent() {
+      const sec = parseTime(document.getElementById('editTime').value);
+      playEventAt(sec, { eventId: editingId, skipPanelSync: true });
+    }
+
+    function saveEditEvent(opts = {}) {
       const ev = state.events.find(e => e.id === editingId);
-      if (!ev) return;
+      if (!ev) return false;
       pushUndo();
       ev.period = document.getElementById('editPeriod').value;
       ev.time = parseTime(document.getElementById('editTime').value);
+      ev.type = document.getElementById('editType').value;
       ev.team = document.getElementById('editTeam').value;
       ev.player = document.getElementById('editPlayer').value.trim() || (ev.team === 'Us' ? lastSelectedPlayer : 'Opp');
       ev.detail = document.getElementById('editDetail').value;
-      if (ev.type === 'Shot' || ev.type === 'Goal') ev.strength = document.getElementById('editStrength').value;
-      if (ev.type === 'Shot') ev.scoringChance = document.getElementById('editSC').checked;
+      ev.strength = (ev.type === 'Shot' || ev.type === 'Goal') ? document.getElementById('editStrength').value : '';
+      ev.scoringChance = ev.type === 'Shot' ? document.getElementById('editSC').checked : false;
+      ev.x = ev.type === 'Shot' ? editDraftX : null;
+      ev.y = ev.type === 'Shot' ? editDraftY : null;
       const rawAssists = document.getElementById('editAssists').value.trim();
       ev.assists = rawAssists ? rawAssists.split(/[\s,]+/).filter(Boolean).slice(0, 2) : [];
       const raw = document.getElementById('editOnIce').value.trim();
       ev.onIce = raw ? raw.split(/[\s,]+/).filter(Boolean) : [];
       ev.note = document.getElementById('editNote').value.trim();
-      closeEditModal();
       persist();
       renderAll();
-      showToast('Event updated');
+      if (opts.keepOpen) {
+        setActiveEventRow(ev.id);
+        updateEditPanelNav();
+      } else {
+        closeEditModal();
+      }
+      if (!opts.silent) showToast('Event updated');
+      return true;
+    }
+
+    function saveEditAndNext() {
+      const ev = state.events.find(e => e.id === editingId);
+      if (ev && hasEditChanges(ev)) {
+        saveEditEvent({ keepOpen: true, silent: false });
+      }
+      const list = getReviewEventsList();
+      const idx = list.findIndex(e => e.id === editingId);
+      if (idx >= 0 && idx < list.length - 1) {
+        openEditModal(list[idx + 1].id);
+      } else {
+        showToast('Reached the last event!');
+      }
+    }
+
+    function deleteCurrentEditEvent() {
+      if (!editingId) return;
+      const list = getReviewEventsList();
+      const idx = list.findIndex(e => e.id === editingId);
+      const nextTarget = list[idx + 1] || list[idx - 1] || null;
+      const deletedId = editingId;
+      deleteEvent(deletedId);
+      if (nextTarget) {
+        openEditModal(nextTarget.id);
+      } else {
+        closeEditModal();
+      }
+      showToast('Event deleted');
     }
 
     function deleteEvent(id) {
       pushUndo();
       state.events = state.events.filter(e => e.id !== id);
+      if (editingId === id) {
+        closeEditModal();
+      }
       persist();
       renderAll();
     }
@@ -2003,6 +2501,7 @@
       renderStats();
       renderLog();
       updateUndoButton();
+      if (isEditPanelOpen()) updateEditPanelNav();
     }
 
     function comparePlayerIds(a, b) {
@@ -2046,8 +2545,8 @@
           : '';
         const strTag = ev.strength && ev.strength !== 'EV' ? ` [${ev.strength}]` : '';
         const title = `${ev.period} ${formatTime(ev.time)} | ${ev.team} ${formatPlayer(ev.player, 'full')} - ${ev.detail}${strTag}${ev.scoringChance ? ' (SC)' : ''}`;
-        return `<g style="cursor:pointer;" data-seek-time="${ev.time}">
-          <title>${escapeHtml(title)}</title>
+        return `<g style="cursor:pointer;" data-seek-time="${ev.time}" data-event-id="${escapeHtml(ev.id)}">
+          <title>${escapeHtml(title)} (Click to play inline · Ctrl/Cmd+Click for YouTube)</title>
           ${ring}
           <circle cx="${cx}" cy="${cy}" r="7" fill="${dotColor(ev.detail)}" stroke="${ev.team === 'Us' ? '#0f172a' : '#ef4444'}" stroke-width="2"/>
         </g>`;
@@ -2169,9 +2668,9 @@
 
       document.getElementById('logBody').innerHTML = filtered.map(ev => {
         const ytLink = buildYouTubeLink(ev.time);
-        return `<tr>
+        return `<tr data-row-id="${escapeHtml(ev.id)}" class="${activeEventId === ev.id ? 'active-event-row' : ''}">
           <td>${escapeHtml(ev.period)}</td>
-          <td><span class="link-btn" data-seek-time="${ev.time}">${formatTime(ev.time)}</span></td>
+          <td><span class="link-btn" data-seek-time="${ev.time}" data-event-id="${escapeHtml(ev.id)}" title="Play in embedded player (Ctrl/Cmd+Click to open in YouTube)">${formatTime(ev.time)}</span></td>
           <td><span class="pill-tag ${ev.team === 'Us' ? 'tag-us' : 'tag-opp'}">${escapeHtml(ev.team)}</span></td>
           <td><strong>${escapeHtml(formatPlayer(ev.player, 'full'))}</strong></td>
           <td>${escapeHtml(ev.type)}</td>
@@ -2183,7 +2682,7 @@
             ${ev.note ? `<span style="color:var(--muted);">(${escapeHtml(ev.note)})</span>` : ''}
           </td>
           <td style="color:var(--muted);" title="${ev.onIce ? escapeHtml(ev.onIce.map(p => formatPlayer(p, 'full')).join(', ')) : ''}">${ev.onIce ? escapeHtml(ev.onIce.join(' ')) : ''}</td>
-          <td>${ytLink ? `<a class="link-btn" href="${escapeHtml(ytLink)}" target="_blank" rel="noopener">▶ YT</a>` : '<span style="color:var(--muted);">—</span>'}</td>
+          <td>${ytLink ? `<a class="link-btn" href="${escapeHtml(ytLink)}" target="_blank" rel="noopener" data-seek-time="${ev.time}" data-event-id="${escapeHtml(ev.id)}" data-yt-link="1" title="Play in embedded player (Ctrl/Cmd+Click to open in YouTube)">▶ YT</a>` : '<span style="color:var(--muted);">—</span>'}</td>
           <td>
             <button style="padding:2px 6px;" data-edit-id="${escapeHtml(ev.id)}" title="Edit event">✏️</button>
             <button style="padding:2px 6px;" data-delete-id="${escapeHtml(ev.id)}" title="Delete event">×</button>
@@ -2371,13 +2870,12 @@
     // --- Keyboard Shortcuts ---
     document.addEventListener('keydown', e => {
       const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-      const modalOpen = document.getElementById('rosterModal').classList.contains('open') ||
-        document.getElementById('editModal').classList.contains('open');
+      const modalOpen = document.getElementById('rosterModal').classList.contains('open');
 
       if (e.key === 'Escape') {
         if (popupOpen) { closeEventPopup(true); return; }
         if (document.getElementById('rosterModal').classList.contains('open')) { closeRosterModal(); return; }
-        if (document.getElementById('editModal').classList.contains('open')) { closeEditModal(); return; }
+        if (isEditPanelOpen()) { closeEditModal(); return; }
       }
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !inField && !popupOpen && !modalOpen) {
@@ -2409,6 +2907,12 @@
       if (inField || modalOpen) return;
 
       const k = e.key.toLowerCase();
+      if (isEditPanelOpen()) {
+        if (e.key === '[') { e.preventDefault(); jumpEditEvent('prev'); return; }
+        if (e.key === ']') { e.preventDefault(); jumpEditEvent('next'); return; }
+        if (k === 'r') { e.preventDefault(); replayCurrentEditEvent(); return; }
+      }
+
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); seekRelative(-3); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); seekRelative(3); }

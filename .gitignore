@@ -8,7 +8,7 @@ npm-debug.log*
 # Local team roster (contains player names — copy from roster.example.js)
 roster.js
 
-# Local game video files (avoid committing large footage)
+# Local game video & temporary audio files (avoid committing large media)
 *.mp4
 *.MP4
 *.mov
@@ -17,4 +17,7 @@ roster.js
 *.avi
 *.webm
 *.m4v
+*.mp3
+tmp_audio/
+games/
 
