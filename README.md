@@ -11,6 +11,27 @@ A lightweight, browser-based video tagging and game review suite for tracking ho
 | `roster.example.js` | Template for local `roster.js` (`number` + `name`). Copy to `roster.js` (gitignored so player names stay out of public repos). |
 | `index.html` | Landing page linking to `Editor.html` and `Viewer.html` (handy for localhost and GitHub Pages). |
 | `package.json` & `server.js` | Zero-dependency Node local server (`npm start` / `npm run viewer`) so embedded YouTube playback works cleanly with no `npm install`. |
+| `.agents/skills/tag-game-audio/` | Optional AI agent skill & Python scripts for first-pass auto-tagging from a YouTube game video's audio. |
+
+---
+
+## Prerequisites
+
+### Core App (`Editor.html` & `Viewer.html`)
+- **Node.js (LTS)** — runs the zero-dependency local server (`npm start` / `npm run viewer`) with no `npm install` required.
+  - *Alternative:* **Python 3** (`python3 -m http.server 8000`), or host statically on GitHub Pages. (`Viewer.html` also works directly via `file://` with no server.)
+- **Modern web browser** (Chrome, Safari, Edge, or Firefox).
+- **Team roster (optional):** Copy `roster.example.js` to `roster.js` and enter your players' numbers and names (`roster.js` is gitignored so player names stay private).
+
+### Optional: AI Audio Auto-Tagging Skill (`tag-game-audio`)
+Required only if you want to generate first-pass event JSONs from YouTube game audio:
+- **Python 3.9+** (standard library only — no `pip install` needed).
+- **`yt-dlp`** — downloads game audio from YouTube.
+- **`ffmpeg` & `ffprobe`** — slices audio into sample-accurate 3-minute chunks.
+  - **macOS (Homebrew):** `brew install yt-dlp ffmpeg`
+  - **Windows (winget):** `winget install yt-dlp.yt-dlp Gyan.FFmpeg`
+  - **Linux (Debian/Ubuntu):** `sudo apt install ffmpeg && pipx install yt-dlp`
+- **Local `roster.js`** with your players' jersey numbers, names, and optional `role` (`'G'`, `'D'`, `'F'`) and `aliases` (nicknames heard on commentary).
 
 ---
 

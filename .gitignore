@@ -20,4 +20,5 @@ roster.js
 *.mp3
 tmp_audio/
 games/
+private/
 

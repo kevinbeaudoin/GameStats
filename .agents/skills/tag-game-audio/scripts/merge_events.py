@@ -77,7 +77,7 @@ def normalize_player(raw_player: Any, team: str, valid_numbers: set) -> str:
         return s
     if s.isdigit() and f"#{s}" in valid_numbers:
         return f"#{s}"
-    # Handle strings like "#67 Ludovic Brochu"
+    # Handle strings like "#10 Player One"
     first_tok = s.split()[0] if s else ""
     if first_tok in valid_numbers:
         return first_tok
@@ -213,8 +213,8 @@ def main() -> None:
     parser.add_argument("--roster", default="roster.js", help="Path to roster.js")
     parser.add_argument("--url", required=True, help="YouTube URL for the game")
     parser.add_argument("--date", required=True, help="Game date (YYYY-MM-DD)")
-    parser.add_argument("--title", required=True, help="Game title (e.g. 'vs BB1')")
-    parser.add_argument("--out", required=True, help="Output .json file path (e.g. games/2026-12-20_vs_BB1_ai.json)")
+    parser.add_argument("--title", required=True, help="Game title (e.g. 'vs Tigers')")
+    parser.add_argument("--out", required=True, help="Output .json file path (e.g. games/2026-10-15_vs_Tigers_ai.json)")
     parser.add_argument("--dedup-sec", type=int, default=6, help="Overlap deduplication window in seconds (default: 6)")
     args = parser.parse_args()
 
